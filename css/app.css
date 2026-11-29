@@ -2464,7 +2464,8 @@ html[data-theme="dark"] .lessons-page { --lesson-blue: #60a5fa; --lesson-blue-we
 .rec-cfm-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 .rec-cfm-row em { font-style: normal; font-size: 10.5px; color: var(--text-3); flex: 0 0 auto; }
 .rec-cfm-more { padding: 7px 11px; font-size: 11.5px; color: var(--text-3); background: var(--card); }
-.rec-cfm-tip { margin-top: 10px; font-size: 12.5px; color: var(--text-2); }
+.rec-cfm-lead { margin-bottom: 9px; font-size: 13px; color: var(--text-2); }
+.rec-cfm-tip { margin-top: 10px; font-size: 12.5px; color: var(--text-2); line-height: 1.6; }
 
 @media (max-width: 520px) {
   .rec-item { padding: 11px 11px; gap: 9px; }

@@ -1,5 +1,6 @@
 import { api, esc, toast, confirmDialog, fmtDateTime } from './core.js';
 import { registerView, icon, pageHead, onViewLeave } from './ui.js';
+import { RECYCLE_KIND_LABEL, recycleKindLabel, recycleKindSummary } from './recycle-label.mjs';
 
 /* ===================================================================
    回收站 —— 对齐 Windows 11
@@ -10,13 +11,7 @@ import { registerView, icon, pageHead, onViewLeave } from './ui.js';
      5. 30 天自动过期，页面上写清楚还剩几天
    =================================================================== */
 
-const LABEL = {
-  items: '事项/任务', todos: '便签', class_records: '上课记录', invigilations: '监考', trips: '出差',
-  trip_items: '出差发票', materials: '课件', notes: '笔记', homework: '作业',
-  studies: '学习记录', courses: '课程', periods: '节次', categories: '分类',
-  students: '学生', teachers: '教师', attendance_tables: '考勤表', attendance_rows: '考勤人员',
-  punishments: '惩罚任务', exceptions: '课表调整', reminders: '提醒', attachments: '附件',
-};
+const LABEL = RECYCLE_KIND_LABEL;
 
 const GROUPS = [
   { id: 'all', label: '全部' },
@@ -233,10 +228,13 @@ registerView(async function recycle(main) {
     const em = q('#empty');
     if (em) em.onclick = async () => {
       /* 二次确认里把清单摆出来，跟 Win11 一样「你确定要永久删除这 N 项吗」 */
-      const sample = rows.slice(0, 6).map((x) => `<div class="rec-cfm-row"><span>${esc(x.title || '无标题')}</span><em>${esc(LABEL[x.entity] || x.entity)}</em></div>`).join('');
+      const sample = rows.slice(0, 6).map((x) => `<div class="rec-cfm-row"><span>${esc(x.title || '无标题')}</span><em>${esc(recycleKindLabel(x))}</em></div>`).join('');
       const more = rows.length > 6 ? `<div class="rec-cfm-more">…还有 ${rows.length - 6} 项</div>` : '';
+      const kinds = recycleKindSummary(rows);
       const ok = await confirmDialog(
-        `<div class="rec-cfm">${sample}${more}</div><div class="rec-cfm-tip">共 ${rows.length} 项，永久删除后无法恢复。</div>`,
+        `<div class="rec-cfm-lead">共 ${rows.length} 项将被永久删除：</div>
+         <div class="rec-cfm">${sample}${more}</div>
+         <div class="rec-cfm-tip">${esc(kinds)}。删除后无法找回；清空后 8 秒内可点「撤销」。</div>`,
         { title: '清空回收站', danger: true, okText: '永久删除' },
       );
       if (!ok) return;

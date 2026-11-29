@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { RECYCLE_KIND_LABEL, recycleKindLabel, recycleKindSummary } from '../js/recycle-label.mjs';
+
+const recycleSource = await readFile(new URL('../js/recycle.js', import.meta.url), 'utf8');
+
+test('清空确认框里的类型用中文，不露英文 entity', () => {
+  const rows = [
+    { entity: 'selfstudy_tasks', title: '今日自习任务', location: '未知位置' },
+    { entity: 'misconduct_records', title: '上课有人睡觉', location: '小助手 → 违纪' },
+    { entity: 'bulletin_records', title: '留言测试', location: '小助手 → 留言板' },
+  ];
+  assert.equal(recycleKindLabel(rows[0]), '自习任务');
+  assert.equal(recycleKindLabel(rows[1]), '违纪');
+  assert.equal(recycleKindLabel(rows[2]), '留言板');
+  for (const r of rows) {
+    assert.doesNotMatch(recycleKindLabel(r), /^[a-z_]+$/);
+  }
+});
+
+test('未知实体也不会退回英文原码', () => {
+  assert.equal(recycleKindLabel({ entity: 'brand_new_table', location: '' }), '其他内容');
+  assert.equal(recycleKindLabel({ entity: '', location: '未知位置' }), '其他内容');
+});
+
+test('批量汇总按类型给出人话统计', () => {
+  const rows = [
+    { entity: 'bulletin_records', location: '小助手 → 留言板' },
+    { entity: 'bulletin_records', location: '小助手 → 留言板' },
+    { entity: 'bulletin_records', location: '小助手 → 留言板' },
+    { entity: 'misconduct_records', location: '小助手 → 违纪' },
+    { entity: 'misconduct_records', location: '小助手 → 违纪' },
+    { entity: 'selfstudy_tasks', location: '未知位置' },
+  ];
+  assert.equal(recycleKindSummary(rows), '留言板 3 项、违纪 2 项、自习任务 1 项');
+});
+
+test('所有后端实体都有中文映射', () => {
+  const entities = [
+    'items', 'todos', 'class_records', 'courses', 'periods', 'invigilations', 'trips',
+    'trip_items', 'materials', 'attachments', 'homework', 'attendance_tables', 'attendance_rows',
+    'teachers', 'students', 'categories', 'punishments', 'exceptions', 'reminders', 'rosters',
+    'punish_records', 'misconduct_records', 'bulletin_records', 'lessons', 'selfstudy_tasks',
+    'preps', 'studies', 'notes', 'students_att',
+  ];
+  for (const e of entities) {
+    assert.ok(RECYCLE_KIND_LABEL[e], `${e} 缺少中文名`);
+    assert.doesNotMatch(RECYCLE_KIND_LABEL[e], /^[a-z_]+$/, `${e} 中文名仍是英文`);
+  }
+});
+
+test('清空确认框确实接上了新的翻译函数', () => {
+  assert.match(recycleSource, /recycleKindLabel\(x\)/);
+  assert.match(recycleSource, /recycleKindSummary\(rows\)/);
+  assert.match(recycleSource, /rec-cfm-lead/);
+  assert.doesNotMatch(recycleSource, /rec-cfm-row[^]{0,200}LABEL\[x\.entity\]/);
+});
