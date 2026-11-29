@@ -288,13 +288,13 @@ export async function signUpPhone(phone, password) {
   const normalized = normalizePhone(phone);
   let r;
   try {
-    r = await fetch(c.url + '/auth/v1/signup', {
+    r = await loginFetch(c.url + '/auth/v1/signup', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: c.anon },
       body: JSON.stringify({ phone: normalized, password }),
     });
-  } catch {
-    throw new Error('无法连接 Supabase 注册服务，请检查网络和项目 URL 后重试。');
+  } catch (e) {
+    throw new Error('无法连接云端注册服务，请检查网络后重试。');
   }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(authError(j, r.status, '注册'));
@@ -305,11 +305,29 @@ export async function signUpPhone(phone, password) {
   return session();
 }
 
+/* 登录请求失败时，浏览器只会给一句 "Failed to fetch"。
+   国内网络到 Supabase 偶发抖动很常见：先自动重试一次，仍失败再翻成人话，
+   免得老师看到英文报错以为账号坏了。 */
+async function loginFetch(url, options) {
+  let lastError;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try { return await fetch(url, options); }
+    catch (error) {
+      lastError = error;
+      if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 900));
+    }
+  }
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  throw new Error(offline
+    ? '当前设备处于离线状态，请联网后再登录。'
+    : '连不上云端登录服务，请检查网络后重试。');
+}
+
 export async function loginPhone(phone, password) {
   const c = cfg();
   if (!c) throw new Error('还没配置 Supabase 地址');
   const normalized = normalizePhone(phone);
-  const r = await fetch(c.url + '/auth/v1/token?grant_type=password', {
+  const r = await loginFetch(c.url + '/auth/v1/token?grant_type=password', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', apikey: c.anon },
     body: JSON.stringify({ phone: normalized, password }),
