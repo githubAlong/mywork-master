@@ -83,9 +83,64 @@ export function clearCfg() {
 function tok() {
   try { return JSON.parse(localStorage.getItem(TOK_KEY) || 'null'); } catch { return null; }
 }
+
+/* 浏览器 localStorage 只有约 5MB，照片/附件转 base64 后很快撑满。
+   一旦满了，登录凭据也写不进去 —— 用户看到的是浏览器英文原文
+   "Failed to execute 'setItem' on 'Storage': ... exceeded the quota"，
+   看起来像账号坏了，其实是本地空间不足。 */
+function isQuotaError(e) {
+  const name = String(e?.name || '');
+  const msg = String(e?.message || '');
+  return name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED'
+    || /quota|exceeded the quota/i.test(msg);
+}
+
+/* 换账号时留下的 wb_before_db_switch:* 是旧库整份快照，
+   主库和云端都还有副本，属于可再生的冗余备份。空间不够时优先清它们。
+   旧版残留的 wb_cloud_tokens 正常只有几百字节；若异常膨胀 (>10KB)，
+   说明是历史遗留的重复数据，一并清掉。 */
+export function freeBackupSpace() {
+  let freed = 0;
+  try {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const k = localStorage.key(i);
+      if (!k) continue;
+      if (k.indexOf('wb_before_db_switch') === 0) keys.push(k);
+      else if ((k === 'wb_cloud_tokens' || k === 'wb_supa_tok')
+        && (localStorage.getItem(k) || '').length > 10240 && k !== TOK_KEY) keys.push(k);
+    }
+    for (const k of keys) {
+      const v = localStorage.getItem(k);
+      if (v == null) continue;
+      freed += v.length;
+      localStorage.removeItem(k);
+    }
+  } catch { }
+  return freed;
+}
+
 function setTok(t) {
-  if (t) localStorage.setItem(TOK_KEY, JSON.stringify(t));
-  else localStorage.removeItem(TOK_KEY);
+  const json = t ? JSON.stringify(t) : null;
+  if (!json) { localStorage.removeItem(TOK_KEY); return; }
+  try {
+    localStorage.setItem(TOK_KEY, json);
+    return;
+  } catch (e) {
+    if (!isQuotaError(e)) throw e;
+  }
+  /* 空间满：先清可再生的旧库备份，再试一次。 */
+  const freed = freeBackupSpace();
+  if (freed > 0) {
+    try {
+      localStorage.setItem(TOK_KEY, json);
+      console.warn('[auth] 本机存储空间已满，已清理 ' + freed + ' 字节旧库备份后写入登录凭据');
+      return;
+    } catch { }
+  }
+  throw Object.assign(new Error(
+    '浏览器本地存储空间已满，登录凭据没能保存。请到「我的 → 数据导出与备份」导出数据，清理浏览器存储后重新登录。',
+  ), { code: 'WB_STORAGE_FULL' });
 }
 function notifySignedOut() {
   try { window.dispatchEvent(new Event('wb:signout')); } catch { }

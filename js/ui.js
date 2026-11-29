@@ -108,7 +108,24 @@ export const NAV = [
       /* 备课紧接课表：课前看图、课后备课，动线是连着的。 */
       { id: 'prep', label: '备课', icon: 'book' },
       { id: 'repairs', label: '维修', icon: 'wrench' },
-      { id: 'attendance', label: '考勤', icon: 'users' },
+      /* 2026-11-26 v425 设计确认（方案 C）：保持旧版单页工作台的六页签，
+         但把「考勤」下面六张表的入口加回来 —— 点某一项直接落到工作台对应页签，
+         不再各自开独立页面。
+         v426：「部门管理」正式更名为「组织管理」，作为第一个二级项，
+         页面内部是部门 / 年级 / 教师 / 科目四个页签（attendance-org.js）。
+         v412 已下线的年级卡片首页不恢复；独立表源码全部保留，随时可切回。 */
+      /* v438（用户 11-26）：点一级「考勤」默认进「组织管理」。
+         default 只影响手机底栏那条一级链接（bn-item），桌面侧栏走 bindShell 的
+         groupDefault 表，两处都指向 organization，才不会一个进工作台一个进组织管理。 */
+      { id: 'attendance', label: '考勤', icon: 'users', default: 'organization', sub: [
+        { id: 'organization', label: '组织管理', icon: 'users' },
+        { id: 'roster', label: '花名册', icon: 'users' },
+        { id: 'seat', label: '坐班表', icon: 'clock' },
+        { id: 'class', label: '上课表', icon: 'book' },
+        { id: 'research', label: '教研表', icon: 'edit' },
+        { id: 'leave', label: '请假表', icon: 'cal' },
+        { id: 'summary', label: '汇总统计表', icon: 'zap' },
+      ] },
       { id: 'invigilation', label: '监考', icon: 'shield' },
       { id: 'trips', label: '出差', icon: 'car' },
       { id: 'notes', label: '笔记', icon: 'edit' },
@@ -174,6 +191,9 @@ export function subCurrentOf(rootId, route) {
   /* 小助手：#/materials 这种老课件页链接没有第二段，二级项仍默认落在「任务」，
      保证一级高亮和展开状态不会因为收藏夹老链接而丢掉。 */
   if (rootId === 'materials') return tab || 'selfstudy';
+  /* 考勤的默认二级项也是组织管理：点一级标题进来地址只有 #/attendance，
+     没有第二段，不顶一个默认值的话侧栏和手机二级条会一项都不高亮。 */
+  if (rootId === 'attendance') return tab || 'organization';
   return tab || null;
 }
 
@@ -384,8 +404,9 @@ function bindShell() {
          容易误以为一级导航失效。 */
       if (!e.target.closest('.nav-caret')) {
         setNavGroupOpen(key, true);
-        /* 分组标题打开对应的默认页面。 */
-        const groupDefault = { work: 'work/lessons', materials: 'materials/selfstudy' };
+        /* 分组标题的默认页：工作 → 上课；考勤 → 组织管理；小助手 → 任务。
+           不写这条的话点一级标题会落到老课件总览，二级项也不高亮。 */
+        const groupDefault = { work: 'work/lessons', attendance: 'attendance/organization', materials: 'materials/selfstudy' };
         go(groupDefault[key] || key);
         return;
       }
@@ -816,6 +837,9 @@ function authPassword() {
 
     try {
       const cloud = await import('./cloud.js');
+      /* 登录前先清掉可再生的旧库备份：本机空间若已接近 5MB，
+         登录凭据写不进去会抛浏览器英文 quota 错，老师和没输对密码分不清。 */
+      try { cloud.freeBackupSpace(); } catch { }
       const session = isReg
         ? await cloud.signUpPhone(account, pwd)
         : await cloud.loginPhone(account, pwd);
