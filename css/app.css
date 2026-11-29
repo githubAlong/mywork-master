@@ -741,6 +741,7 @@ html[data-theme="dark"] .note-card.going { background: #16243a; border-color: #1
 .sheet-body { padding: 4px 16px 16px; overflow: auto; -webkit-overflow-scrolling: touch; }
 .sheet-foot { padding: 10px 16px calc(12px + var(--safe-b)); border-top: 1px solid var(--line); display: flex; gap: 8px; justify-content: flex-end; background: var(--card); }
 .confirm-text { font-size: 14.5px; color: var(--text-2); margin: 6px 0 18px; }
+.confirm-text.confirm-html { font-size: 13px; line-height: 1.6; }
 .confirm-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 8px; }
 
 .toast-box { position: fixed; left: 50%; transform: translateX(-50%); top: calc(16px + var(--safe-t)); z-index: 500; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }

@@ -56,3 +56,10 @@ test('清空确认框确实接上了新的翻译函数', () => {
   assert.match(recycleSource, /rec-cfm-lead/);
   assert.doesNotMatch(recycleSource, /rec-cfm-row[^]{0,200}LABEL\[x\.entity\]/);
 });
+
+test('确认弹窗按富文本渲染清单，但默认仍然转义', async () => {
+  const coreSource = await readFile(new URL('../js/core.js', import.meta.url), 'utf8');
+  assert.match(coreSource, /confirmDialog\(text,\s*\{[^}]*html = false/);
+  assert.match(coreSource, /html \? text : esc\(text\)/);
+  assert.match(recycleSource, /okText: '永久删除', html: true/);
+});

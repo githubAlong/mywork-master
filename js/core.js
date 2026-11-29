@@ -442,10 +442,12 @@ export function saving(btn, fn) {
   });
 }
 
-export function confirmDialog(text, { title = '确认操作', okText = '确认', danger = false } = {}) {
+export function confirmDialog(text, { title = '确认操作', okText = '确认', danger = false, html = false } = {}) {
+  /* 默认永远转义；只有明确传 html:true 的调用点才按富文本渲染，
+     且那个调用点必须自己 esc() 过每一处用户数据。 */
   return new Promise((resolve) => {
     const box = el(`<div class="sheet-body">
-      <p class="confirm-text">${esc(text)}</p>
+      <${html ? 'div' : 'p'} class="confirm-text${html ? ' confirm-html' : ''}">${html ? text : esc(text)}</${html ? 'div' : 'p'}>
       <div class="confirm-actions">
         <button class="btn ghost" data-a="cancel">取消</button>
         <button class="btn ${danger ? 'danger' : 'primary'}" data-a="ok">${esc(okText)}</button>

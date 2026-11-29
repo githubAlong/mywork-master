@@ -235,7 +235,7 @@ registerView(async function recycle(main) {
         `<div class="rec-cfm-lead">共 ${rows.length} 项将被永久删除：</div>
          <div class="rec-cfm">${sample}${more}</div>
          <div class="rec-cfm-tip">${esc(kinds)}。删除后无法找回；清空后 8 秒内可点「撤销」。</div>`,
-        { title: '清空回收站', danger: true, okText: '永久删除' },
+        { title: '清空回收站', danger: true, okText: '永久删除', html: true },
       );
       if (!ok) return;
       const r = await api.post('/recycle/purge', { all: true });
