@@ -220,6 +220,9 @@ html[data-theme="ocean"] {
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; padding: 0; }
 html { background: var(--bg); }
+/* 弹层打开时把 body 固定住，防止滚轮穿透到背景页面；
+   --sheet-sb 是锁定前滚动条宽度，避免锁定时页面横向跳一下。 */
+body.sheet-open { position: fixed; left: 0; width: calc(100% - var(--sheet-sb, 0px)); overflow: hidden; }
 body {
   font-family: var(--font); color: var(--text); background: var(--bg);
   font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased;
@@ -731,14 +734,14 @@ html[data-theme="dark"] .note-card.going { background: #16243a; border-color: #1
 .doc-ico { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: var(--primary-weak); color: var(--primary); font-size: 17px; flex: 0 0 38px; }
 
 /* ---------- 弹层 ---------- */
-.sheet-mask { position: fixed; inset: 0; background: rgba(15, 22, 40, .38); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 20px; opacity: 0; transition: opacity .2s; backdrop-filter: blur(2px); }
+.sheet-mask { position: fixed; inset: 0; background: rgba(15, 22, 40, .38); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 20px; opacity: 0; transition: opacity .2s; backdrop-filter: blur(2px); overscroll-behavior: contain; }
 .sheet-mask.in { opacity: 1; }
 .sheet { background: var(--card); width: 100%; max-width: 480px; max-height: 88vh; border-radius: 20px; box-shadow: var(--shadow-l); display: flex; flex-direction: column; transform: translateY(12px) scale(.985); transition: transform .22s cubic-bezier(.2,.8,.3,1); overflow: hidden; }
 .sheet-wide { max-width: 760px; }
 .sheet-mask.in .sheet { transform: none; }
 .sheet-head { display: flex; align-items: center; padding: 15px 16px 10px; gap: 8px; }
 .sheet-title { font-size: 16px; font-weight: 700; flex: 1; }
-.sheet-body { padding: 4px 16px 16px; overflow: auto; -webkit-overflow-scrolling: touch; }
+.sheet-body { padding: 4px 16px 16px; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .sheet-foot { padding: 10px 16px calc(12px + var(--safe-b)); border-top: 1px solid var(--line); display: flex; gap: 8px; justify-content: flex-end; background: var(--card); }
 .confirm-text { font-size: 14.5px; color: var(--text-2); margin: 6px 0 18px; }
 .confirm-text.confirm-html { font-size: 13px; line-height: 1.6; }
@@ -2459,7 +2462,7 @@ html[data-theme="dark"] .lessons-page { --lesson-blue: #60a5fa; --lesson-blue-we
 
 /* 清空确认单 */
 .rec-cfm { display: flex; flex-direction: column; gap: 1px; text-align: left; max-height: 320px;
-  overflow-y: auto; background: var(--bg-sunken); border-radius: 10px; }
+  overflow-y: auto; overscroll-behavior: contain; background: var(--bg-sunken); border-radius: 10px; }
 .rec-cfm-row { display: flex; align-items: center; gap: 8px; padding: 8px 11px; font-size: 12.5px;
   background: var(--card); }
 .rec-cfm-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }

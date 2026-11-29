@@ -392,6 +392,30 @@ if (typeof window !== 'undefined') {
    表现就是「点了确认没反应」（第 2 条）。
    改成每开一层 +1，永远保证最后打开的在最上面。 */
 let zBase = 200;
+
+/* 弹窗打开时锁住背景页面滚动。
+   只靠 overscroll-behavior:contain 挡不住「鼠标停在标题、按钮、遮罩空白处滚轮」
+   —— 那些区域本身不可滚动，滚轮就会穿透到 body。这里用计数支持多层弹窗，
+   关掉最后一层再恢复原来的滚动位置。 */
+let sheetScrollLock = 0;
+let sheetScrollY = 0;
+function lockPageScroll() {
+  if (sheetScrollLock++ > 0) return;
+  sheetScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+  const bar = Math.max(0, window.innerWidth - document.documentElement.clientWidth);
+  document.body.style.setProperty('--sheet-sb', bar + 'px');
+  document.body.classList.add('sheet-open');
+  document.body.style.top = '-' + sheetScrollY + 'px';
+}
+function unlockPageScroll() {
+  if (sheetScrollLock === 0) return;
+  if (--sheetScrollLock > 0) return;
+  document.body.classList.remove('sheet-open');
+  document.body.style.removeProperty('--sheet-sb');
+  document.body.style.top = '';
+  window.scrollTo(0, sheetScrollY);
+}
+
 export function sheet({ title = '', body = '', footer = '', wide = false, onMount, onClose, onBeforeClose, cls = '' }) {
   const wrap = el(`<div class="sheet-mask">
     <div class="sheet ${wide ? 'sheet-wide' : ''} ${cls}">
@@ -408,6 +432,7 @@ export function sheet({ title = '', body = '', footer = '', wide = false, onMoun
   if (typeof body === 'string') bodyEl.innerHTML = body; else if (body) bodyEl.appendChild(body);
   if (footer) { const f = wrap.querySelector('.sheet-foot'); if (typeof footer === 'string') f.innerHTML = footer; else f.appendChild(footer); }
   document.body.appendChild(wrap);
+  lockPageScroll();
   requestAnimationFrame(() => wrap.classList.add('in'));
   let closed = false;
   const close = () => {
@@ -416,6 +441,7 @@ export function sheet({ title = '', body = '', footer = '', wide = false, onMoun
        只认严格的 false，其它返回值一律放行，免得没传钩子时把弹层锁死。 */
     if (onBeforeClose?.() === false) return;
     closed = true;
+    unlockPageScroll();
     wrap.classList.remove('in');
     setTimeout(() => {
       wrap.remove();

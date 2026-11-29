@@ -71,3 +71,16 @@ test('清空确认框的「还有 N 项」可展开查看全部，再收起', ()
   assert.match(recycleSource, /rest\.hidden = !open/);
   assert.match(recycleSource, /btn\.textContent = open \? '收起'/);
 });
+
+test('弹窗打开时锁住背景滚动，关闭后恢复原位', async () => {
+  const coreSource = await readFile(new URL('../js/core.js', import.meta.url), 'utf8');
+  const cssSource = await readFile(new URL('../css/app.css', import.meta.url), 'utf8');
+  assert.match(coreSource, /function lockPageScroll\(\)/);
+  assert.match(coreSource, /function unlockPageScroll\(\)/);
+  assert.match(coreSource, /document\.body\.appendChild\(wrap\);\s*lockPageScroll\(\);/);
+  assert.match(coreSource, /closed = true;\s*unlockPageScroll\(\);/);
+  assert.match(coreSource, /sheetScrollLock\+\+ > 0/);
+  assert.match(cssSource, /body\.sheet-open \{ position: fixed/);
+  assert.match(cssSource, /\.sheet-mask \{[^}]*overscroll-behavior: contain/);
+  assert.match(cssSource, /\.rec-cfm \{[^}]*overscroll-behavior: contain/);
+});
