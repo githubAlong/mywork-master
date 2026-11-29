@@ -228,14 +228,33 @@ registerView(async function recycle(main) {
     const em = q('#empty');
     if (em) em.onclick = async () => {
       /* 二次确认里把清单摆出来，跟 Win11 一样「你确定要永久删除这 N 项吗」 */
-      const sample = rows.slice(0, 6).map((x) => `<div class="rec-cfm-row"><span>${esc(x.title || '无标题')}</span><em>${esc(recycleKindLabel(x))}</em></div>`).join('');
-      const more = rows.length > 6 ? `<div class="rec-cfm-more">…还有 ${rows.length - 6} 项</div>` : '';
+      const rowHtml = (x) => `<div class="rec-cfm-row"><span>${esc(x.title || '无标题')}</span><em>${esc(recycleKindLabel(x))}</em></div>`;
+      const sample = rows.slice(0, 6).map(rowHtml).join('');
+      const restCount = rows.length - 6;
+      const more = restCount > 0 ? `<div class="rec-cfm-rest" hidden>${rows.slice(6).map(rowHtml).join('')}</div><button type="button" class="rec-cfm-more" data-a="more" aria-expanded="false">还有 ${restCount} 项，点开查看全部</button>` : '';
       const kinds = recycleKindSummary(rows);
       const ok = await confirmDialog(
         `<div class="rec-cfm-lead">共 ${rows.length} 项将被永久删除：</div>
          <div class="rec-cfm">${sample}${more}</div>
          <div class="rec-cfm-tip">${esc(kinds)}。删除后无法找回；清空后 8 秒内可点「撤销」。</div>`,
-        { title: '清空回收站', danger: true, okText: '永久删除', html: true },
+        {
+          title: '清空回收站', danger: true, okText: '永久删除', html: true,
+          onMount: (box) => {
+            const btn = box.querySelector('[data-a=more]');
+            const rest = box.querySelector('.rec-cfm-rest');
+            if (!btn || !rest) return;
+            const list = box.querySelector('.rec-cfm');
+            btn.onclick = () => {
+              const open = rest.hidden;
+              rest.hidden = !open;
+              btn.setAttribute('aria-expanded', String(open));
+              btn.textContent = open ? '收起' : `还有 ${restCount} 项，点开查看全部`;
+              if (!list) return;
+              if (open) list.scrollTop += rest.getBoundingClientRect().top - list.getBoundingClientRect().top - 8;
+              else list.scrollTop = 0;
+            };
+          },
+        },
       );
       if (!ok) return;
       const r = await api.post('/recycle/purge', { all: true });

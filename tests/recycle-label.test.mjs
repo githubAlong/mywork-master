@@ -63,3 +63,11 @@ test('确认弹窗按富文本渲染清单，但默认仍然转义', async () =>
   assert.match(coreSource, /html \? text : esc\(text\)/);
   assert.match(recycleSource, /okText: '永久删除', html: true/);
 });
+
+test('清空确认框的「还有 N 项」可展开查看全部，再收起', () => {
+  assert.match(recycleSource, /data-a="more"/);
+  assert.match(recycleSource, /class="rec-cfm-rest"/);
+  assert.match(recycleSource, /onMount: \(box\) =>/);
+  assert.match(recycleSource, /rest\.hidden = !open/);
+  assert.match(recycleSource, /btn\.textContent = open \? '收起'/);
+});

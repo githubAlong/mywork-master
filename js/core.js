@@ -442,7 +442,7 @@ export function saving(btn, fn) {
   });
 }
 
-export function confirmDialog(text, { title = '确认操作', okText = '确认', danger = false, html = false } = {}) {
+export function confirmDialog(text, { title = '确认操作', okText = '确认', danger = false, html = false, onMount = null } = {}) {
   /* 默认永远转义；只有明确传 html:true 的调用点才按富文本渲染，
      且那个调用点必须自己 esc() 过每一处用户数据。 */
   return new Promise((resolve) => {
@@ -459,6 +459,8 @@ export function confirmDialog(text, { title = '确认操作', okText = '确认',
     let settled = false;
     const done = (v) => { if (settled) return; settled = true; s.close(); resolve(v); };
     const s = sheet({ title, body: box, onClose: () => done(false) });
+    /* 富文本调用点可能有自己的交互（例如「展开全部」），弹窗挂好后再交给它绑定事件。 */
+    if (typeof onMount === 'function') onMount(box);
     box.querySelector('[data-a=cancel]').onclick = () => done(false);
     box.querySelector('[data-a=ok]').onclick = () => done(true);
   });
