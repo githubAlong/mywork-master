@@ -106,7 +106,7 @@ test('教师管理：旧工作台的人会补进名单、新增自动排序号�
 
 test('组织管理页：四个页签、统计卡、底部提示、导航与路由接线', async () => {
   const js = await read('js/attendance-org.js');
-  for (const label of ['部门管理', '年级管理', '教师管理', '科目管理']) {
+  for (const label of ['部门', '年级', '教师', '科目']) {
     assert.ok(js.includes(`label: '${label}'`), `缺页签 ${label}`);
   }
   /* 设计稿上的关键文案 */
@@ -122,12 +122,12 @@ test('组织管理页：四个页签、统计卡、底部提示、导航与路�
   assert.ok(js.includes("label: '科目总数'") && js.includes("label: '科目分类'"));
 
   const prd = await read('js/attendance-prd.js');
-  assert.match(prd, /href="#\/attendance\/organization">组织管理/);
+  assert.match(prd, /href="#\/attendance\/organization">基础库/);
   const work = await read('js/work.js');
   assert.match(work, /if \(raw === 'organization'\)/);
   assert.match(work, /attendance-org\.js/);
   /* 页头「组织管理」由 work.js 用工作台统一页头渲染，页面里不再有 12px 面包屑 */
-  assert.match(work, /pageHead\('组织管理'/);
+  assert.match(work, /pageHead\('基础库'/);
   assert.ok(!js.includes('org-crumb'), '组织管理页里那行小面包屑已由页头替代');
 
   const css = await read('css/attendance-org.css');

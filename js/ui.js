@@ -118,7 +118,7 @@ export const NAV = [
          default 只影响手机底栏那条一级链接（bn-item），桌面侧栏走 bindShell 的
          groupDefault 表，两处都指向 organization，才不会一个进工作台一个进组织管理。 */
       { id: 'attendance', label: '考勤', icon: 'users', default: 'organization', sub: [
-        { id: 'organization', label: '组织管理', icon: 'users' },
+        { id: 'organization', label: '基础库', icon: 'users' },
         { id: 'roster', label: '花名册', icon: 'users' },
         { id: 'seat', label: '坐班表', icon: 'clock' },
         { id: 'class', label: '上课表', icon: 'book' },

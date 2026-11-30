@@ -2153,7 +2153,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       +'<button type="button" data-reset-filters>↺ 重置</button></div></div>'
       +'<nav class="aprd-tabs aprd-tabs-hidden" hidden aria-hidden="true">'+TABS.map(([id,label])=>'<button data-tab="'+id+'" class="'+(tab===id?'on':'')+'">'+label+'</button>').join('')+'</nav>'
       +batch+content+'</section>'
-      +'<footer class="aprd-maintenance"><a href="#/attendance/organization">组织管理</a></footer></div></div>';
+      +'<footer class="aprd-maintenance"><a href="#/attendance/organization">基础库</a></footer></div></div>';
     root.querySelector('[data-scroll-dirty]')?.addEventListener('click',()=>{
       const row=root.querySelector('.aprd-dirty')?.closest('tr');
       if(!row)return;

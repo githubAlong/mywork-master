@@ -68,10 +68,10 @@ function overlay(title, body, { sub = '', size = '' } = {}) {
 }
 
 const TABS = [
-  { id: 'dept', label: '部门管理', icon: ICONS.deptTab },
-  { id: 'grade', label: '年级管理', icon: ICONS.gradeTab },
-  { id: 'teacher', label: '教师管理', icon: ICONS.teacherTab },
-  { id: 'subject', label: '科目管理', icon: ICONS.subjectTab },
+  { id: 'dept', label: '部门', icon: ICONS.deptTab },
+  { id: 'grade', label: '年级', icon: ICONS.gradeTab },
+  { id: 'teacher', label: '教师', icon: ICONS.teacherTab },
+  { id: 'subject', label: '科目', icon: ICONS.subjectTab },
 ];
 
 /* 教师名单分页：每页 10 / 20 条，选过就记住（和花名册同一套手感） */
@@ -177,7 +177,11 @@ export async function renderAttendanceOrg(root) {
   function shell({ title, badge, actionId, actionLabel, stats, listTitle, listHint, body, pager = '', foot }) {
     return `
       <div class="org-head">
-        <h1 class="org-title">${esc(title)} <span class="org-badge">${esc(badge)}</span></h1>
+        <div class="org-head-copy">
+          <div class="org-kicker">基础资料 · ${esc(title)}</div>
+          <h1 class="org-title">${esc(title)} <span class="org-badge">${esc(badge)}</span></h1>
+          <p class="org-head-sub">这里维护一次，考勤、花名册和统计表自动共用。</p>
+        </div>
         <button class="org-btn primary" id="${actionId}">＋ ${esc(actionLabel)}</button>
       </div>
       <div class="org-stats">

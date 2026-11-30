@@ -149,7 +149,7 @@ registerView(async function work(main, { tab, third }) {
     if (raw === 'organization') {
       /* 这一页自带「组织管理」页头（工作台统一页头样式）。
          原来只有 attendance-org.js 里那行 12px 面包屑，左上角等于没有标题。 */
-      headEl.innerHTML = pageHead('组织管理', '部门 / 年级 / 教师 / 科目，一处维护，考勤六张表共用同一份名单');
+      headEl.innerHTML = pageHead('基础库', '统一维护部门、年级、教师和科目，考勤页面自动共用');
       const { renderAttendanceOrg } = await import('./attendance-org.js');
       return renderAttendanceOrg(body);
     }
