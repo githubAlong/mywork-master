@@ -476,13 +476,14 @@ export async function renderAttendanceOrg(root) {
       const maxShow = 6;
       const shownChips = names.slice(0, maxShow).map((n) => `<span class="org-teacher-chip">${esc(n)}</span>`).join('');
       const rest = names.length - maxShow;
+      const more = rest > 0 ? `<button type="button" class="org-teacher-more" data-act="subject-teachers" data-subject="${esc(name)}" data-names="${esc(JSON.stringify(names))}">+${rest} 人</button>` : '';
       return `<tr>
         <td class="c-no"><span class="org-no">${i + 1}</span></td>
         <td class="org-name c-subj-name"><span class="org-cellname">
           <span class="org-subj-ico" data-c="${esc(name)}">${subjectIcon(name)}</span>${esc(name)}</span></td>
         <td class="c-count">${numCell(s.count, '人')}</td>
         <td class="c-teachers"><div class="org-teacher-chips">${shownChips
-          ? shownChips + (rest > 0 ? `<span class="org-tag more">+${rest} 人</span>` : '')
+          ? shownChips + more
           : '<span class="org-dash">暂未分配教师</span>'}</div></td>
         <td class="c-ops">
           <button class="org-link" data-act="subject-edit" data-id="${esc(s.id)}">编辑</button>
@@ -515,6 +516,14 @@ export async function renderAttendanceOrg(root) {
     bindRowActs(panel);
   }
 
+  function showSubjectTeachers(button) {
+    let names = [];
+    try { names = JSON.parse(button.dataset.names || '[]'); } catch { names = []; }
+    const subject = button.dataset.subject || '科目';
+    const body = `<div class="org-teacher-modal-list">${names.map((name, index) => `<span class="org-teacher-chip"><b>${index + 1}</b>${esc(name)}</span>`).join('')}</div>`;
+    overlay(`${subject} · 授课教师`, body, { sub: `共 ${names.length} 位教师`, size: 'org-teacher-dialog' });
+  }
+
   /* ---------------- 行内操作绑定 ---------------- */
   function bindRowActs(panel) {
     const refresh = panel.querySelector('#org-refresh');
@@ -528,6 +537,7 @@ export async function renderAttendanceOrg(root) {
         if (act === 'grade-del') return removeGrade(btn.dataset.name);
         if (act === 'teacher-edit') return openTeacherForm(btn.dataset.id);
         if (act === 'teacher-del') return removeTeacher(btn.dataset.id);
+        if (act === 'subject-teachers') return showSubjectTeachers(btn);
         if (act === 'subject-edit') return openSubjectEdit(btn.dataset.id);
         if (act === 'subject-del') return removeSubject(btn.dataset.id);
       };
