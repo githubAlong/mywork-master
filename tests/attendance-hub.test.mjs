@@ -199,7 +199,7 @@ test('接线：六页签工作台 + 侧栏六张表入口 / 独立表源码保�
   assert.match(navBlock, /sub: \[/, '考勤下面要挂六张表的入口');
   for (const [id, label] of [
     ['roster', '花名册'], ['seat', '坐班表'], ['class', '上课表'],
-    ['research', '教研表'], ['leave', '请假表'], ['summary', '汇总统计表'],
+    ['research', '教研表'], ['leave', '请假表'], ['summary', '汇总表'],
   ]) {
     assert.match(navBlock, new RegExp(`id: '${id}', label: '${label}'`), `侧栏缺入口 ${label}`);
   }

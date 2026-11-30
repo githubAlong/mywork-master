@@ -22,7 +22,7 @@ export const ATTENDANCE_COLUMNS = {
   seat: TEACHER_COLUMNS,
   class: TEACHER_COLUMNS,
   research: TEACHER_COLUMNS,
-  /* 2026-11-22：请假表与汇总统计表补上归属部门/归属年级，和花名册四表口径一致。
+  /* 2026-11-22：请假表与汇总表补上归属部门/归属年级，和花名册四表口径一致。
      summary 同时是导出表头，改这里要一起改 buildAttendanceExportGrid 的 summary 行。 */
   leave: ['归属部门', '归属年级', '姓名', '学科', '类型', '开始', '结束', '请假时长', '备注'],
   summary: ['序号', '归属部门', '归属年级', '姓名', '学科', '坐班', '上课', '听课', '教研', '请假时长'],
@@ -674,7 +674,7 @@ export function importAttendanceSummary(grid, rows) {
   const columns = [...SUMMARY_COUNT_FIELDS, ['leaveDuration', '请假时长']];
   const clean = cell => String(cell ?? '').trim();
   const headerIndex = grid.findIndex(line => line.map(clean).includes('姓名'));
-  if (headerIndex < 0) throw new Error('找不到「姓名」列，请使用汇总统计表的导出文件');
+  if (headerIndex < 0) throw new Error('找不到「姓名」列，请使用汇总表的导出文件');
   const header = grid[headerIndex].map(clean);
   const nameIndex = header.indexOf('姓名'), subjectIndex = header.indexOf('学科');
   const fields = columns.map(([key, label]) => [key, header.indexOf(label)]).filter(([, index]) => index >= 0);
@@ -817,7 +817,7 @@ export function buildAttendanceExportGrid({
     return { touched, value: '' };
   };
   const baseTitle = type === 'roster' ? '花名册' : ({
-    seat: '坐班表', class: '上课表', research: '教研表', leave: '请假表', summary: '汇总统计表',
+    seat: '坐班表', class: '上课表', research: '教研表', leave: '请假表', summary: '汇总表',
   }[type] || '考勤表');
   /* 导出抬头要能独立看懂：谁的哪张表、哪一天星期几、哪一节、几点到几点（用户 11-15 要求）。 */
   const weekdayText = (() => {

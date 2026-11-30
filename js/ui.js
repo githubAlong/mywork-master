@@ -124,7 +124,7 @@ export const NAV = [
         { id: 'class', label: '上课表', icon: 'book' },
         { id: 'research', label: '教研表', icon: 'edit' },
         { id: 'leave', label: '请假表', icon: 'cal' },
-        { id: 'summary', label: '汇总统计表', icon: 'zap' },
+        { id: 'summary', label: '汇总表', icon: 'zap' },
       ] },
       { id: 'invigilation', label: '监考', icon: 'shield' },
       { id: 'trips', label: '出差', icon: 'car' },

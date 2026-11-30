@@ -30,7 +30,7 @@ test('批量导入汇总按姓名和学科匹配，验证整批数据并保留�
   ];
   const headers = ['姓名','学科','上课','听课','请假时长','综合状态'];
   const valid = ['李老师','数学','3','','0.5天 / 2小时','已登记'];
-  const imported = importAttendanceSummary([['汇总统计表'],headers,valid,['','','','','导出时间：2026-11-21']],rows);
+  const imported = importAttendanceSummary([['汇总表'],headers,valid,['','','','','导出时间：2026-11-21']],rows);
   assert.equal(imported.count,1);
   assert.deepEqual(imported.rows[0],rows[0]);
   assert.equal(imported.rows[1].listens,1);
@@ -242,10 +242,10 @@ test('四类导出都保留全量名单并显示对应状态（11-12 新裁决�
   assert.match(leave[2][0],/请假 1 人/);
   assert.ok(!/应到|未请假/.test(leave[2][0]),'请假表标题不应再出现应到/未请假');
 
-  /* 汇总统计表同样三级标题：表名 / 日期星期·节次时段 / 人数统计 */
+  /* 汇总表同样三级标题：表名 / 日期星期·节次时段 / 人数统计 */
   const summary = buildAttendanceExportGrid({...common,type:'summary'});
   assert.equal(summary.length,7);
-  assert.match(summary[0][0],/汇总统计表/);
+  assert.match(summary[0][0],/汇总表/);
   assert.match(summary[1][0],/^日汇总 · 2026-11-11 /);
   assert.ok(!/应到/.test(summary[2][0]),'汇总表标题不应再出现应到');
   assert.deepEqual(summary[3],['序号','归属部门','归属年级','姓名','学科','坐班','上课','听课','教研','请假时长']);

@@ -33,7 +33,7 @@ test('工作台的表类型下拉保留六种表和兼容路由', async () => {
   ]);
   for (const [id, label] of [
     ['roster', '花名册'], ['seat', '坐班表'], ['class', '上课表'],
-    ['research', '教研表'], ['leave', '请假表'], ['summary', '汇总统计表'],
+    ['research', '教研表'], ['leave', '请假表'], ['summary', '汇总表'],
   ]) {
     assert.ok(prd.includes(`['${id}','${label}']`), `工作台缺页签 ${label}`);
   }

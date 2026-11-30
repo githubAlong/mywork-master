@@ -21,7 +21,7 @@ import {
 
 const TABS = [
   ['roster','花名册'],['seat','坐班表'],['class','上课表'],
-  ['research','教研表'],['leave','请假表'],['summary','汇总统计表'],
+  ['research','教研表'],['leave','请假表'],['summary','汇总表'],
 ];
 /* 各表只显示本表相关的状态列（用户 11-15 规定）：坐班表是数据源、全量显示，
    上课表只看上课/听课，教研表只看教研/请假；数据仍来自同一份坐班记录。 */
@@ -36,7 +36,7 @@ const GRID_STATE_LABELS = { sit:'坐班', class:'上课', listen:'听课', resea
 const GRID_STATE_PRIORITY = ['class', 'sit', 'listen', 'research'];
 const GRID_STATE_OWNERS = { sit:['seat'], class:['seat','class'], listen:['seat','class'], research:['seat','research'] };
 const TYPE = { seat:'seat', class:'class', research:'research' };
-const SHEET_LABELS = { seat:'坐班表', class:'上课表', research:'教研表', leave:'请假表', summary:'汇总统计表' };
+const SHEET_LABELS = { seat:'坐班表', class:'上课表', research:'教研表', leave:'请假表', summary:'汇总表' };
 const TODAY = () => new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Shanghai'});
 const rowData = (r) => r?.data && typeof r.data === 'object' ? r.data : {};
 const objectValue = (value) => {
@@ -1928,7 +1928,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
     const scope=summaryDraftKey();
     const dialog=document.createElement('div');
     dialog.className='aprd-dialog';
-    dialog.innerHTML='<form class="aprd-editor"><h3>批量导入汇总统计表</h3>'
+    dialog.innerHTML='<form class="aprd-editor"><h3>批量导入汇总表</h3>'
       +'<p>可编辑本表导出的 Excel 或 CSV 后导入，按姓名和学科匹配教师。</p>'
       +'<label>选择文件<input name="file" type="file" accept=".xlsx,.csv,.tsv" required></label>'
       +'<div class="aprd-foot"><button type="button" data-cancel>取消</button><button type="submit" class="primary">导入</button></div></form>';
@@ -2019,7 +2019,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
     else paint();
   };
   /* 月 / 年查看：每人一行累计、只读。
-     按年 = 把当年 12 个月各跑一遍月汇总再按人合并，和汇总统计表的月汇总共用
+     按年 = 把当年 12 个月各跑一遍月汇总再按人合并，和汇总表的月汇总共用
      summarizeAttendanceMonth，避免出现两套口径。 */
   const rangeKey = () => grade+'|'+viewPeriod+'|'+(viewPeriod==='year' ? viewYear : summaryMonth);
   const rangeMonths = () => viewPeriod==='year'
