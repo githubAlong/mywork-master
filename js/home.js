@@ -2,7 +2,7 @@ import { resolvePlace, locationWarning } from './weather-location.mjs';
 import { DEFAULT_PLACE, lookupLocalPlaces, placeNames, todayMetrics, hoursForDate, weekRows } from './weather-view.mjs';
 import { api, el, esc, toast, sheet, confirmDialog, promptDialog, ymd, pad2, WD_CN, WD_SHORT, fmtTime, fmtDateTime, relDay, parseDT, countdown, speak, stopSpeak, colorOf, ls, exportUrl, download, addToSystemCalendar } from './core.js';
 import { clsShort } from './grade-class.mjs';
-import { registerView, state, icon, go, render, refreshUnread, paintUnread, onViewLeave } from './ui.js';
+import { registerView, state, icon, go, render, loadMe, refreshUnread, paintUnread, onViewLeave } from './ui.js';
 import { syncDay, DAY_SYNC } from './homelayout.js';
 import { mount as mountGrid, resetLayout as resetGridLayout, pullCloud as pullLayoutCloud, setTemporaryHeight as setGridTemporaryHeight } from './homegrid.js';
 import { cleanPeriodTime, getCanonicalPeriodNumber } from './timetable-periods.mjs';
@@ -892,9 +892,8 @@ registerView(async function home(main) {
      每次进入首页先轻量刷新登录资料，避免另一处修改昵称/学校/学科/职务后，
      首页仍显示旧的 state.user。请求失败时保留当前会话中的资料，不清空用户态。 */
   const previousUser = state.user;
-  const freshMe = await api.get('/auth/me', null).catch(() => null);
-  if (freshMe?.user) state.user = freshMe.user;
-  else if (previousUser) state.user = previousUser;
+  const freshUser = await loadMe().catch(() => null);
+  if (!freshUser && previousUser) state.user = previousUser;
 
   // 先用上次城市的缓存/天气快速绘制首页；自动定位在首屏绘制后静默完成。
   try { await loadWeather(); } catch (e) { /* 离线降级 */ }

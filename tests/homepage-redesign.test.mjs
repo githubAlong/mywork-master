@@ -162,6 +162,9 @@ test('日历默认收起当天安排，点击日期后展开可滚动的24小时
   assert.match(home, /id="home-todo-day-title"/);
   assert.match(home, /id="home-course-day-title"/);
   assert.match(home, /home-profile-heading.*个人名片/);
+  assert.match(home, /loadMe\(\)/, '首页首次进入应复用带重试的用户资料加载');
+  assert.match(ui, /function hasProfileData/);
+  assert.match(ui, /短暂的默认用户覆盖/);
   assert.match(home, /cal-heading-main.*日历/);
   assert.doesNotMatch(home, /function calDayHeaderHTML|data-add-day|cal-day-head/);
   assert.match(home, /24小时 · 上下滑动查看/);

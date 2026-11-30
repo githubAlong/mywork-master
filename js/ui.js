@@ -1327,13 +1327,34 @@ function renderQrConfirm(id) {
 }
 
 /* ---------------- 用户态 ---------------- */
+function hasProfileData(user) {
+  return !!user && ['school', 'subject', 'title', 'grade_group', 'avatar'].some((key) => String(user[key] || '').trim());
+}
+
 export async function loadMe() {
+  const previous = state.user;
   try {
-    const r = await api.get('/auth/me', null);
-    state.user = r.user;
+    let next = null;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const r = await api.get('/auth/me', null);
+      next = r.user;
+      /* 云端登录后本地资料可能正在完成快照切换：不要用短暂的默认用户覆盖已经拿到的完整资料，
+         并给 localStorage / Service Worker 一个很短的落盘窗口，避免首次进入首页显示「用户****」。 */
+      if (hasProfileData(next) || hasProfileData(previous) || attempt === 2) break;
+      await new Promise((resolve) => setTimeout(resolve, 120 * (attempt + 1)));
+    }
+    if (next) {
+      const merged = { ...(previous || {}), ...next };
+      if (previous) {
+        for (const key of ['nickname', 'avatar', 'school', 'subject', 'title', 'grade_group']) {
+          if (!String(next[key] || '').trim() && String(previous[key] || '').trim()) merged[key] = previous[key];
+        }
+      }
+      state.user = merged;
+    } else if (!previous) state.user = null;
     if (state.user?.settings?.theme) { /* 账号主题优先 */ }
     refreshUnread();
-  } catch { state.user = null; }
+  } catch { if (!previous) state.user = null; }
   return state.user;
 }
 export async function refreshUnread() {
