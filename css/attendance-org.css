@@ -186,7 +186,9 @@
    这三个页签原先是「一行一张小卡片」，字段和教师名单一样是
    「名称 + 几个统计量 + 操作」，但版式不统一、数字也对不齐；
    现在统一走 .org-table，这里只补它们额外用到的几个小零件。 */
-.org-table .c-count { width: 96px; white-space: nowrap; }
+.org-table .c-count { width: 96px; white-space: nowrap; text-align: center; }
+.org-table .c-teachers { min-width: 360px; color: #5C718C; }
+.org-table .c-teachers .org-more { color: var(--org-mute); }
 .org-table .c-sub { color: #5C718C; white-space: nowrap; }
 .org-table .c-teachers {
   max-width: 360px; color: #4C6280;

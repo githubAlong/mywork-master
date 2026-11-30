@@ -124,7 +124,8 @@ test('组织管理页：四个页签、统计卡、底部提示、导航与路�
   assert.match(js, /org-teacher-grade/);
   assert.match(js, /org-teacher-subject/);
   assert.match(js, /org-teacher-status/);
-  assert.ok(js.includes("label: '科目总数'") && js.includes("label: '科目分类'"));
+  assert.ok(js.includes("label: '科目总数'") && js.includes("label: '已分配教师'"));
+  assert.ok(!js.includes('<th>科目分类</th>'), '科目列表已移除科目分类列');
 
   const prd = await read('js/attendance-prd.js');
   assert.match(prd, /href="#\/attendance\/organization">基础库/);

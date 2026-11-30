@@ -9,7 +9,7 @@
    版式严格照设计稿：页签条 + 标题徽标 + 两张统计卡 + 一行一卡列表 + 底部虚线提示。
    ========================================================================== */
 import { api, esc, toast, confirmDialog } from './core.js';
-import { rosterTabLabel, subjectCategory, gradeKey } from './attendance-hub-domain.mjs';
+import { rosterTabLabel, gradeKey } from './attendance-hub-domain.mjs';
 
 /* ---------------- 图标 ---------------- */
 const ICONS = {
@@ -470,8 +470,6 @@ export async function renderAttendanceOrg(root) {
     }
     const list = S.subjects.slice().sort((a, b) => (Number(b.count) || 0) - (Number(a.count) || 0)
       || String(a.name).localeCompare(String(b.name), 'zh'));
-    const cats = new Set(list.map((s) => s.category || subjectCategory(s.name)));
-
     const rows = list.map((s, i) => {
       const name = String(s.name || '');
       const names = bySubject.get(name.trim()) || [];
@@ -481,7 +479,6 @@ export async function renderAttendanceOrg(root) {
         <td class="c-no"><span class="org-no">${i + 1}</span></td>
         <td class="org-name"><span class="org-cellname">
           <span class="org-subj-ico" data-c="${esc(name)}">${subjectIcon(name)}</span>${esc(name)}</span></td>
-        <td><span class="org-tag">${esc(s.category || subjectCategory(s.name))}</span></td>
         <td class="c-count">${numCell(s.count, '人')}</td>
         <td class="c-teachers">${shown
           ? esc(shown) + (rest > 0 ? ` <span class="org-more">等 ${names.length} 人</span>` : '')
@@ -494,7 +491,7 @@ export async function renderAttendanceOrg(root) {
     }).join('');
 
     const table = orgTable(
-      `<th class="c-no">序号</th><th>科目名称</th><th>科目分类</th>
+      `<th class="c-no">序号</th><th>科目名称</th>
        <th class="c-count">教师数</th><th>授课教师</th><th class="c-ops">操作</th>`,
       rows,
     );
@@ -505,7 +502,7 @@ export async function renderAttendanceOrg(root) {
       actionId: 'org-subject-add', actionLabel: '新增科目',
       stats: [
         { icon: ICONS.subject, label: '科目总数', value: list.length },
-        { icon: ICONS.teacher, label: '科目分类', value: cats.size },
+        { icon: ICONS.teacher, label: '已分配教师', value: teacherRows().filter((t) => String(t.subject || '').trim()).length },
       ],
       listTitle: '科目列表',
       listHint: `共 ${list.length} 条 · 按教师数排序`,
