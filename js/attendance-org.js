@@ -92,6 +92,7 @@ export async function renderAttendanceOrg(root) {
   const S = {
     tab: 'dept', depts: null, teachers: [], subjects: [], busy: false,
     page: 1, pageSize: readTeacherPageSize(), jumpLast: false,
+    teacherFilters: { q: '', department: '', grade: '', subject: '', status: '' },
   };
 
   root.innerHTML = `
@@ -329,7 +330,17 @@ export async function renderAttendanceOrg(root) {
 
   /* ---------------- 教师管理 ---------------- */
   function paintTeacher(panel) {
-    const list = teacherRows();
+    const allTeachers = teacherRows();
+    const f = S.teacherFilters;
+    const norm = (v) => String(v || '').trim().toLowerCase();
+    const list = allTeachers.filter((t) => {
+      const q = norm(f.q);
+      return (!q || [t.name, t.teacher_id, t.department, t.grade, t.subject].some((v) => norm(v).includes(q)))
+        && (!f.department || String(t.department || '') === f.department)
+        && (!f.grade || gradeKey(t.grade) === gradeKey(f.grade))
+        && (!f.subject || String(t.subject || '') === f.subject)
+        && (!f.status || String(t.status || '在职') === f.status);
+    });
     const subjects = new Set(list.map((t) => String(t.subject || '').trim()).filter(Boolean));
     const size = S.pageSize;
     const pages = Math.max(1, Math.ceil(list.length / size));
@@ -358,6 +369,18 @@ export async function renderAttendanceOrg(root) {
         </td>
       </tr>`;
     }).join('');
+
+    const departments = (S.depts?.list || []).map((d) => d.name).filter(Boolean);
+    const grades = (S.depts?.grades || []).filter(Boolean);
+    const subjectOptions = [...new Set(S.teachers.map((t) => String(t.subject || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh'));
+    const filterBar = `<div class="org-teacher-filters" role="search" aria-label="教师筛选">
+      <label class="org-filter-search"><span>姓名搜索</span><input id="org-teacher-q" value="${esc(f.q)}" placeholder="输入姓名、工号或关键词" autocomplete="off"></label>
+      <label><span>所属部门</span><select id="org-teacher-dept"><option value="">全部部门</option>${departments.map((v) => `<option${v === f.department ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+      <label><span>所属年级</span><select id="org-teacher-grade"><option value="">全部年级</option>${grades.map((v) => `<option value="${esc(v)}"${gradeKey(v) === gradeKey(f.grade) ? ' selected' : ''}>${esc(gradeLabel(v))}</option>`).join('')}</select></label>
+      <label><span>科目</span><select id="org-teacher-subject"><option value="">全部科目</option>${subjectOptions.map((v) => `<option${v === f.subject ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+      <label><span>在职状态</span><select id="org-teacher-status"><option value="">全部状态</option>${['在职', '休假', '离职'].map((v) => `<option${v === f.status ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+      <button class="org-btn ghost" id="org-teacher-reset" type="button">重置筛选</button>
+    </div>`;
 
     const table = `<div class="org-table-wrap"><table class="org-table">
       <thead><tr>
@@ -389,12 +412,31 @@ export async function renderAttendanceOrg(root) {
         { icon: ICONS.subject, label: '覆盖科目', value: subjects.size },
       ],
       listTitle: '教师名单', listHint: '每行均可编辑、删除',
-      body: pageList.length ? table : `<div class="org-empty">还没有教师，点右上角「＋ 新增教师」开始录入。</div>`,
+      body: filterBar + (pageList.length ? table : `<div class="org-empty">${list.length ? '没有符合条件的教师，请调整筛选条件。' : '还没有教师，点右上角「＋ 新增教师」开始录入。'}</div>`),
       pager,
       foot: '＋ 新增教师后，这里自动多一条',
     });
 
     $('#org-teacher-add').onclick = () => openTeacherForm(null);
+    const filterIds = ['q', 'dept', 'grade', 'subject', 'status'];
+    const applyFilters = () => {
+      S.teacherFilters = {
+        q: panel.querySelector('#org-teacher-q')?.value || '',
+        department: panel.querySelector('#org-teacher-dept')?.value || '',
+        grade: panel.querySelector('#org-teacher-grade')?.value || '',
+        subject: panel.querySelector('#org-teacher-subject')?.value || '',
+        status: panel.querySelector('#org-teacher-status')?.value || '',
+      };
+      S.page = 1; paint();
+    };
+    filterIds.forEach((id) => {
+      const el = panel.querySelector(`#org-teacher-${id}`);
+      if (el) el.addEventListener(id === 'q' ? 'input' : 'change', applyFilters);
+    });
+    panel.querySelector('#org-teacher-reset')?.addEventListener('click', () => {
+      S.teacherFilters = { q: '', department: '', grade: '', subject: '', status: '' };
+      S.page = 1; paint();
+    });
     bindRowActs(panel);
     bindTeacherPager(panel, list.length);
   }

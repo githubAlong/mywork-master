@@ -119,6 +119,11 @@ test('组织管理页：四个页签、统计卡、底部提示、导航与路�
   assert.ok(js.includes("label: '部门总数'") && js.includes("label: '在编教师'"));
   assert.ok(js.includes("label: '年级总数'"));
   assert.ok(js.includes("label: '教师总数'") && js.includes("label: '覆盖科目'"));
+  assert.match(js, /org-teacher-q/);
+  assert.match(js, /org-teacher-dept/);
+  assert.match(js, /org-teacher-grade/);
+  assert.match(js, /org-teacher-subject/);
+  assert.match(js, /org-teacher-status/);
   assert.ok(js.includes("label: '科目总数'") && js.includes("label: '科目分类'"));
 
   const prd = await read('js/attendance-prd.js');
