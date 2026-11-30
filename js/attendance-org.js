@@ -473,16 +473,17 @@ export async function renderAttendanceOrg(root) {
     const rows = list.map((s, i) => {
       const name = String(s.name || '');
       const names = bySubject.get(name.trim()) || [];
-      const shown = names.slice(0, 4).join('、');
-      const rest = names.length - 4;
+      const maxShow = 6;
+      const shownChips = names.slice(0, maxShow).map((n) => `<span class="org-teacher-chip">${esc(n)}</span>`).join('');
+      const rest = names.length - maxShow;
       return `<tr>
         <td class="c-no"><span class="org-no">${i + 1}</span></td>
-        <td class="org-name"><span class="org-cellname">
+        <td class="org-name c-subj-name"><span class="org-cellname">
           <span class="org-subj-ico" data-c="${esc(name)}">${subjectIcon(name)}</span>${esc(name)}</span></td>
         <td class="c-count">${numCell(s.count, '人')}</td>
-        <td class="c-teachers">${shown
-          ? esc(shown) + (rest > 0 ? ` <span class="org-more">等 ${names.length} 人</span>` : '')
-          : '<span class="org-dash">—</span>'}</td>
+        <td class="c-teachers"><div class="org-teacher-chips">${shownChips
+          ? shownChips + (rest > 0 ? `<span class="org-tag more">+${rest} 人</span>` : '')
+          : '<span class="org-dash">暂未分配教师</span>'}</div></td>
         <td class="c-ops">
           <button class="org-link" data-act="subject-edit" data-id="${esc(s.id)}">编辑</button>
           <button class="org-link danger" data-act="subject-del" data-id="${esc(s.id)}">删除</button>
