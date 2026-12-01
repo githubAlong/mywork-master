@@ -133,20 +133,25 @@ async function setup(options={}) {
   await render(root,{grade});
   return {root,saved,calls,exportedGrids,toasts,patchCalls,gets,reopen:()=>render(root,{grade})};
 }
-const selectTable=(root,type)=>root.querySelector('#aprd-table-type').change(type);
+const selectTable=(root,type)=>{
+  const sel=root.querySelector('#aprd-table-type');
+  if(sel)return sel.change(type);
+  return root.querySelector(`[data-tab="${type}"]`).click();
+};
 const control=(root,key,id='1')=>root.querySelectorAll('[data-grid-person]').find(element=>element.dataset.gridPerson===id&&element.dataset.gridKey===key);
 
 test('坐班表、上课表、教研表名单与列一模一样，花名册只维护名单',async()=>{
   const {root}=await setup();
   const headers=()=>[...root.innerHTML.matchAll(/<th>(.*?)<\/th>/g)].map(match=>match[1]);
   const names=()=>[...root.innerHTML.matchAll(/<td class="aprd-name">([^<]*)/g)].map(match=>match[1]);
-  assert.equal(root.querySelector('#aprd-table-type').value,'roster');
-  assert.deepEqual([...root.innerHTML.matchAll(/<option value="(roster|seat|class|research|leave|summary)"/g)].map(match=>match[1]),
-    ['roster','seat','class','research','leave','summary']);
-  const rosterHeaders=headers(),expectedNames=names();
-  /* 用户 11-15 裁决：花名册只维护教师名单，考勤状态列全部隐藏；操作前保留一列可填写的备注。
-     用户 11-26 补充：花名册多一列「在职状态」，默认全部在职，可点成停用。 */
-  assert.deepEqual(rosterHeaders,['序号','归属部门','归属年级','姓名','学科','在职状态','备注','操作']);
+  assert.equal(root.querySelector('#aprd-table-type'),null);
+  assert.equal(root.querySelector('#aprd-view-period'),null);
+  const rosterHeaders=headers();
+  /* 用户 12-01 裁决：花名册默认只读查看，去掉两个筛选块，点击「编辑花名册」后才展示操作列和开放编辑。 */
+  assert.deepEqual(rosterHeaders,['序号','归属部门','归属年级','姓名','学科','在职状态','备注']);
+  await root.querySelector('[data-roster-edit-toggle]').click();
+  assert.deepEqual(headers(),['序号','归属部门','归属年级','姓名','学科','在职状态','备注','操作']);
+  await root.querySelector('[data-roster-edit-toggle]').click();
   assert.equal(root.querySelectorAll('[data-grid-person]').length,0);
   assert.equal(root.querySelectorAll('[data-person]').length,0);
   let workHeaders=null;
@@ -187,18 +192,21 @@ test('切页签不再重拉接口：按日视图只重绘，月/年累计才现�
   assert.ok(gets.length>before,'按月/按年是累计快照，仍要现拉');
 });
 
-test('六张表共用搜索、语音速记、新建和筛选区',async()=>{
+test('花名册默认只读并移除筛选栏，其余五张表共用搜索、语音速记、新建和筛选区',async()=>{
   const {root}=await setup();
-  const addSelector={roster:'data-add>',seat:'data-add-record',class:'data-add-record',
+  const addSelector={seat:'data-add-record',class:'data-add-record',
     research:'data-add-record',leave:'data-add-leave',summary:'data-add-summary'};
-  for(const type of ['roster','seat','class','research','leave','summary']) {
+  assert.ok(root.querySelector('[data-roster-edit-toggle]'),'花名册有编辑开关');
+  assert.equal(root.querySelector('#aprd-department'),null,'花名册去掉部门/年级/表的类型筛选行');
+  assert.equal(root.querySelector('#aprd-view-period'),null,'花名册去掉查看/时间/节次/时段/学科筛选行');
+  for(const type of ['seat','class','research','leave','summary']) {
     await selectTable(root,type);
     const html=root.innerHTML;
     const markers=['id="aprd-search"','data-workspace-voice',addSelector[type],'id="aprd-table-type"','id="aprd-subject"','data-generate'];
     if(type==='leave'||type==='summary')assert.match(html,/data-edit-sheet/);
     const positions=markers.map(marker=>html.indexOf(marker));
     assert.ok(positions.every((pos,index)=>pos>=0&&(!index||pos>positions[index-1])),type+' 表的工具栏和筛选顺序');
-    if(['roster','seat','class','research'].includes(type)){
+    if(['seat','class','research'].includes(type)){
       assert.doesNotMatch(html,/data-edit-sheet/,type+' 表不应再有「编辑」按钮');
     }
     assert.doesNotMatch(html,/data-subject-manager/,'学科管理按钮已去掉');
@@ -206,11 +214,13 @@ test('六张表共用搜索、语音速记、新建和筛选区',async()=>{
   }
 });
 
-test('花名册的新建入口打开默认选择部门的弹窗',async()=>{
+test('花名册的添加教师入口在编辑模式下启用，打开默认选择教师的弹窗',async()=>{
   const {root}=await setup();
-  assert.ok(root.querySelector('[data-add]'));
+  assert.match(root.innerHTML,/<button[^>]*data-add disabled>＋ 添加教师<\/button>/);
+  await root.querySelector('[data-roster-edit-toggle]').click();
+  assert.match(root.innerHTML,/<button[^>]*data-add>＋ 添加教师<\/button>/);
   assert.doesNotMatch(root.innerHTML,/aprd-roster-add-form/);
-  assert.match(source,/selectKind\('department'\)/);
+  assert.match(source,/selectKind\(tab==='roster'\?'teacher':'department'\)/);
   assert.match(source,/dialog\.showModal\(\)/);
 });
 
@@ -390,6 +400,7 @@ test('确认生成只同步已勾选的同节记录，刷新后仍可编辑和�
   await select('research');
   assert.match(control(root,'research','2').attributes.class,/ y$/);
   await reopen();
+  await select('seat');
   await root.querySelector('#aprd-period').change('6');
   await select('class');
   assert.equal(control(root,'remark').value,'补充记录');
@@ -580,6 +591,7 @@ test('节次按自然顺序列出，不展示当天是否有课；全天取作�
     {id:'cNext',weekday:(weekday+1)%7,period_no:2,grade:'高一',start_time:'08:50',end_time:'09:30'},
     {id:'cOther',weekday,period_no:5,grade:'高二',start_time:'11:40',end_time:'12:20'},
   ]});
+  await selectTable(root,'seat');
   const items=periodItemsOf(root.innerHTML);
   /* 考勤登记的是其他老师的坐班/听课/教研，和自己当天有没有课无关，
      所以节次下拉固定按节次号排序，既不置顶有课节次，也不标「当日无课」。 */
@@ -597,6 +609,7 @@ test('节次按自然顺序列出，不展示当天是否有课；全天取作�
 
 test('当天完全没排课时时段退到作息表节次而不是 00:00—23:59',async()=>{
   const {root}=await setup();
+  await selectTable(root,'seat');
   assert.doesNotMatch(root.innerHTML,/当日无课|有课节次/);
   /* 第1节 08:00 起、第9节 18:35 止（作息表缺失时的夏令时兜底口径） */
   assert.match(root.innerHTML,/id="aprd-start"[^>]*value="08:00"/);
@@ -612,6 +625,7 @@ test('课表年级写「高一」、考勤年级名「高一年级」时仍算�
     {id:'c2',weekday,period_no:7,grade:'高一年级',start_time:'16:00',end_time:'16:45'},
     {id:'c3',weekday,period_no:4,grade:'高二年级',start_time:'10:50',end_time:'11:30'},
   ]});
+  await selectTable(root,'seat');
   assert.match(root.innerHTML,/id="aprd-start"[^>]*value="08:00"/);
   assert.match(root.innerHTML,/id="aprd-end"[^>]*value="18:35"/);
 });
@@ -621,6 +635,7 @@ test('时段：课表给默认值，手改后以手改为准，非法区间被�
   const {root,toasts}=await setup({courses:[
     {id:'c1',weekday,period_no:1,grade:'高一',start_time:'08:00',end_time:'08:40'},
   ]});
+  await selectTable(root,'seat');
   const repaint=async()=>{
     await selectTable(root,'roster');
     await selectTable(root,'seat');
@@ -646,6 +661,7 @@ test('时段是 24 小时文本框：不用浏览器时间控件，手打 730 �
   const {root,toasts}=await setup({courses:[
     {id:'c1',weekday,period_no:1,grade:'高一',start_time:'08:00',end_time:'08:40'},
   ]});
+  await selectTable(root,'seat');
   const repaint=async()=>{
     await selectTable(root,'roster');
     await selectTable(root,'seat');

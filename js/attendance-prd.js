@@ -89,7 +89,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
   let isComposingSearch = false;
   let teachers = [], allTeachers = [], tables = [], details = {}, leaveRecords = [], prefs = {};
   let timetableSettings = {}, timetableCourses = [], timetablePeriods = [], periodTimeEdits = {};
-  let generating = false, editingSheet = '';
+  let generating = false, editingSheet = '', rosterEditing = false;
   /* 查看周期：日 = 当天逐节录入；月 / 年 = 每人一行累计、只读回看，六张表共用同一个开关。
      汇总表例外：它的「按月」一直是可编辑可生成的月快照，只有「按年」退成只读累计。 */
   let viewPeriod = 'day', summaryMonth = date.slice(0,7), viewYear = date.slice(0,4);
@@ -782,10 +782,10 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
         error.textContent=ex.message||'保存失败';error.hidden=false;
       }finally{saving=false;submit.disabled=false;}
     };
-    selectKind('department');
+    selectKind(tab==='roster'?'teacher':'department');
     document.body.append(dialog);
     dialog.showModal();
-    buttons[0].focus();
+    (buttons.find(b=>b.dataset.createType===(tab==='roster'?'teacher':'department'))||buttons[0]).focus();
   };
   const saveTeacherFromDialog = async values => {
     const {grade:targetGrade,department:teacherDepartment,remark,status}=values;
@@ -1606,8 +1606,9 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
      点新增本身就进入编辑态（openAddRecord 里会设置）。请假/汇总保留原有节奏。 */
   const addButtonLocked = type => (type==='leave'||type==='summary') && (!!confirmedResult(type) && !isEditing(type));
   const addButtonHtml = (type,locked) => {
-    if(type==='roster')return '<button type="button" class="primary aprd-add-btn" data-add'+(locked?' disabled':'')
-       +'>＋ 新建</button>';
+    if(type==='roster')return '<button type="button" class="aprd-op" data-roster-edit-toggle>'+(rosterEditing?'✓ 完成编辑':'✎ 编辑花名册')+'</button>'
+      +'<button type="button" class="primary aprd-add-btn" data-add'+(!rosterEditing||locked?' disabled':'')
+      +'>＋ 添加教师</button>';
     const [action,label]=ADD_ACTIONS[type]||['data-add-record','新增'];
     return '<button type="button" class="primary aprd-add-btn" '+action+(locked||addButtonLocked(type)?' disabled':'')+'>＋ '+esc(label)+'</button>';
   };
@@ -1712,12 +1713,12 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
     const stateHeaders = activeStateKeys.flatMap(key => key === 'leave'
       ? [GRID_STATE_LABELS[key], '请假时间'] : [GRID_STATE_LABELS[key]]);
     /* 花名册比四张考勤表多一列「在职状态」（用户 11-26 要求）：花名册管的是人，
-       在职/停用是人事属性，不属于当天考勤，所以只放这一张表、不进考勤格子。 */
+       在职/停用是人事属性，不属于当天考勤，所以只放这一张表、不进考勤格子。
+       用户 12-01 要求：花名册默认只读查看，点击「编辑花名册」才开放修改、添加与删除。 */
+    const canWrite = type === 'roster' ? rosterEditing : editable;
     const columns = type === 'roster'
-      ? ['序号','归属部门','归属年级','姓名','学科','在职状态','备注','操作']
+      ? (canWrite ? ['序号','归属部门','归属年级','姓名','学科','在职状态','备注','操作'] : ['序号','归属部门','归属年级','姓名','学科','在职状态','备注'])
       : ['序号','归属部门','归属年级','姓名','学科',...stateHeaders,'备注','操作'];
-    /* 花名册行内操作不再依赖「编辑」按钮（已去掉）：新增/编辑/删除随时可用。 */
-    const canWrite = type === 'roster' ? true : editable;
     const actionsOf = teacher => isWorksheet
       ? '<div class="aprd-actions"><button type="button" class="aprd-op" data-edit-work-record="'+esc(teacher.id)+'">编辑</button>'
         +'<button type="button" class="aprd-op danger" data-delete-work-record="'+esc(teacher.id)+'">删除</button></div>'
@@ -1725,21 +1726,21 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       +'<button type="button" class="aprd-op danger" data-disable="'+esc(teacher.id)+'"'+(canWrite?'':' disabled')+'>删除</button></div>';
     const rows = entries.map(({teacher,state,department,remark:savedRemark},index) => {
       if (type === 'roster') {
-        /* 在职状态点一下就能改（在职 → 停用 → 在职），不用为了停一个人去打开编辑弹窗；
-           做成按钮而不是下拉，是因为整列只有两个值，下拉框在 46 行里会很重。 */
         const onDuty = isOnDuty(teacher);
         const storedStatus=prefs.teacherMeta?.[String(teacher.id)]?.employmentStatus;
         const status=onDuty ? (storedStatus==='休假'?'休假':'在职') : (storedStatus==='离职'?'离职':'停用');
-        const statusCell = '<button type="button" class="aprd-duty '+(onDuty?'on':'off')+'" data-toggle-duty="'+esc(teacher.id)+'"'
-          +' data-employment="'+status+'" title="'+(onDuty?'点击改为停用':'点击改为在职')+'" aria-label="'+escAttr(teacher.name+' 在职状态：'+status)+'">'
-          +status+'</button>';
+        const statusCell = canWrite
+          ? '<button type="button" class="aprd-duty '+(onDuty?'on':'off')+'" data-toggle-duty="'+esc(teacher.id)+'"'
+            +' data-employment="'+status+'" title="'+(onDuty?'点击改为停用':'点击改为在职')+'" aria-label="'+escAttr(teacher.name+' 在职状态：'+status)+'">'
+            +status+'</button>'
+          : '<span class="aprd-duty '+(onDuty?'on':'off')+' is-readonly" data-employment="'+status+'">'+status+'</span>';
         return '<tr'+(onDuty?'':' class="aprd-row-off"')+'><td class="aprd-serial">'+(index+1)+'</td><td>'+esc(deptOf(teacher))+'</td><td>'+esc(teacher.grade||grade)+'</td>'
           +'<td class="aprd-name">'+esc(teacher.name)+'</td><td>'+esc(teacher.subject||'')+'</td>'
           +'<td>'+statusCell+'</td>'
           +'<td>'+(canWrite
-            ?'<input type="text" class="aprd-note-input" data-roster-note="'+esc(teacher.id)+'" value="'+escAttr(noteOf(teacher))+'" placeholder="备注" aria-label="'+escAttr(teacher.name+' 备注')+'">'
+            ?'<input type="text" class="aprd-note-input" data-roster-note="'+esc(teacher.id)+'" value="'+escAttr(noteOf(teacher))+'" placeholder="点击输入备注" aria-label="'+escAttr(teacher.name+' 备注')+'">'
             :'<span class="aprd-remark">'+esc(noteOf(teacher)||'—')+'</span>')+'</td>'
-          +'<td>'+actionsOf(teacher)+'</td></tr>';
+          +(canWrite?'<td>'+actionsOf(teacher)+'</td>':'')+'</tr>';
       }
       /* 请假优先级最高：已请假的人其他四类格子显示为未登记，与导出和 KPI 口径一致，
          避免出现「上课✓ + 请假 事假」这种自相矛盾的行。 */
@@ -1835,17 +1836,14 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       ['归属部门', new Set(dutyTeachers.map(teacher => deptOf(teacher))).size],
       ['已停用', listedTeachers.length - dutyTeachers.length],
     ];
-    const summaryStrip = '<div class="aprd-kpis aprd-grid-summary">'
+    const summaryStrip = '<div class="aprd-kpis aprd-grid-summary'+(type==='roster'?' aprd-roster-summary':'')+'">'
       +(type === 'roster' ? rosterItems : summaryItems).map(([label,value])=>
         '<div class="aprd-kpi'+(label==='请假教师'?' leave':'')+'"><b>'+value+'</b><span>'+label+'</span></div>').join('')+'</div>';
     return (type==='roster'?'':'<div class="aprd-toolbar"><div class="aprd-toolbar-main">'+tools+'</div>'
       +'<span class="aprd-filter-count">当前筛：'+esc(subject||'全部学科')+' · '+listedTeachers.length+' 位教师</span></div>')
-      /* 新增教师表单只在花名册出现：坐班/上课/教研共用这份渲染，但它们管的是当节课的记录，
-         不该在表上方摆一张填人事资料的表。 */
-      +(type==='roster'?'':summaryStrip)
+      +summaryStrip
       +'<div class="aprd-table-wrap"><table><thead><tr>'+columns.map(column=>'<th>'+column+'</th>').join('')
-      +'</tr></thead><tbody>'+(rows||'<tr><td colspan="'+columns.length+'" class="aprd-empty">当前筛选下暂无在岗教师</td></tr>')+'</tbody></table></div>'
-      +(type==='roster'?summaryStrip:'');
+      +'</tr></thead><tbody>'+(rows||'<tr><td colspan="'+columns.length+'" class="aprd-empty">当前筛选下暂无在岗教师</td></tr>')+'</tbody></table></div>';
   };
   const leaveHtml = () => {
     const result = leaveOnlyDate && !isEditing('leave') ? confirmedResult('leave') : null;
@@ -2125,20 +2123,20 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
     const options=(values,selected)=>values.map(([value,label])=>'<option value="'+esc(value)+'"'
       +(value===selected?' selected':'')+'>'+esc(label)+'</option>').join('');
     root.innerHTML='<div class="attendance-prd aprd-unified">'
-      +'<header class="aprd-head"><div class="aprd-head-title"><h2>考勤管理</h2><p>各类考勤表共用一份教师花名册</p></div>'
-      +'<span class="aprd-live"><i></i>实时</span></header>'
+      +'<header class="aprd-head"><div class="aprd-head-title"><h2>'+(isRoster?'教师花名册':'考勤管理')+'</h2><p>'+(isRoster?'默认只读查看，点击「编辑花名册」即可添加、修改或删除教师':'各类考勤表共用一份教师花名册')+'</p></div>'
+      +'<span class="aprd-live"><i></i>'+(isRoster?(rosterEditing?'编辑模式':'只读查看'):'实时')+'</span></header>'
       +'<div class="aprd-body"><section class="aprd-controls" aria-label="考勤操作与范围">'
       +'<div class="aprd-topbar aprd-toolbar-main"><form class="aprd-search-form" id="aprd-search-form">'
       +'<input type="search" id="aprd-search" aria-label="搜索姓名、学科或部门" placeholder="搜索姓名 / 学科 / 部门" value="'+esc(search)+'">'
-      +'<button type="submit" class="primary">搜索</button></form>'+voiceButtonHtml(locked||!grade)
+      +'<button type="submit" class="primary">搜索</button></form>'+(isRoster?'':voiceButtonHtml(locked||!grade))
       +'<div class="aprd-top-actions">'+addButtonHtml(tab,locked||(!grade&&!isRoster))
       +(tabCorner&&!rangeView?tabCorner:'')+'</div></div>'
-      +'<div class="aprd-scope">'
+      +(isRoster?'':'<div class="aprd-scope">'
       +'<label>部门 <select id="aprd-department">'+options([['','全部部门'],...departments.map(d=>[d,d])],department)+'</select></label>'
       +'<label>年级 <select id="aprd-grade">'+options([...(canSeeAllGrades?[['','全部年级']]:[]),...grades.map(g=>[g,g])],canSeeAllGrades&&allGrades?'':grade)+'</select></label>'
-      +'<label>表的类型 <select id="aprd-table-type">'+options(TABS,tab)+'</select></label></div></section>'
-      +'<section class="aprd-panel'+(isRoster?' aprd-roster-panel':'')+'" aria-labelledby="aprd-table-title"><h3 id="aprd-table-title">'+title+'</h3>'
-      +'<div class="aprd-filter"><div class="aprd-filter-fields">'
+      +'<label>表的类型 <select id="aprd-table-type">'+options(TABS,tab)+'</select></label></div>')+'</section>'
+      +'<section class="aprd-panel'+(isRoster?' aprd-roster-panel'+(rosterEditing?' is-editing':' is-readonly'):'')+'" aria-labelledby="aprd-table-title"><h3 id="aprd-table-title">'+title+'</h3>'
+      +(isRoster?'':'<div class="aprd-filter"><div class="aprd-filter-fields">'
       +'<label>查看 <select id="aprd-view-period">'+options([['day','按日'],['month','按月'],['year','按年']],viewPeriod)+'</select></label>'
       +(byMonth?'<label>月份 <input type="month" id="aprd-summary-month" value="'+summaryMonth+'"></label>'
       :byYear?'<label>年份 <input type="number" id="aprd-view-year" min="2000" max="2199" step="1" value="'+viewYear+'"></label>'
@@ -2150,7 +2148,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       +'<input class="aprd-hhmm" type="text" id="aprd-end" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="18:35" title="24 小时制，如 18:35" value="'+periodRange[1]+'">'
       +'</span></label>')
       +subjectFilterHtml()+'</div><div class="aprd-filter-actions">'+generateButtonHtml(locked||(!grade&&!isRoster))
-      +'<button type="button" data-reset-filters>↺ 重置</button></div></div>'
+      +'<button type="button" data-reset-filters>↺ 重置</button></div></div>')
       +'<nav class="aprd-tabs aprd-tabs-hidden" hidden aria-hidden="true">'+TABS.map(([id,label])=>'<button data-tab="'+id+'" class="'+(tab===id?'on':'')+'">'+label+'</button>').join('')+'</nav>'
       +batch+content+'</section>'
       +'<footer class="aprd-maintenance"><a href="#/attendance/organization">基础库</a></footer></div></div>';
@@ -2168,13 +2166,16 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       else await refreshView();
     };
     root.querySelectorAll('[data-tab]').forEach(button=>button.onclick=()=>switchTable(button.dataset.tab));
-    root.querySelector('#aprd-table-type').onchange=async e=>{
+    const tableTypeSelect=root.querySelector('#aprd-table-type');
+    if(tableTypeSelect)tableTypeSelect.onchange=async e=>{
       const target=e.target.value;
       e.target.value=tab;
       await switchTable(target);
     };
-    root.querySelector('#aprd-department').onchange=e=>{department=e.target.value;subject='';paint();};
-    root.querySelector('#aprd-grade').onchange=async e=>{
+    const departmentSelect=root.querySelector('#aprd-department');
+    if(departmentSelect)departmentSelect.onchange=e=>{department=e.target.value;subject='';paint();};
+    const gradeSelect=root.querySelector('#aprd-grade');
+    if(gradeSelect)gradeSelect.onchange=async e=>{
       const target=e.target.value;
       e.target.value=canSeeAllGrades&&allGrades?'':grade;
       if(busy||generating||!await flushBeforeSwitch())return;
@@ -2182,7 +2183,8 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       if(target&&target!==grade){grade=target;await load();}
       else paint();
     };
-    root.querySelector('[data-reset-filters]').onclick=async()=>{
+    const resetFiltersBtn=root.querySelector('[data-reset-filters]');
+    if(resetFiltersBtn)resetFiltersBtn.onclick=async()=>{
       if(busy||generating||!await flushBeforeSwitch())return;
       const today=TODAY();
       delete periodTimeEdits[[date,currentScheduleType(),grade,period].join('|')];
@@ -2190,6 +2192,11 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       if(date!==today){date=today;await load();}
       else paint();
     };
+    root.querySelector('[data-roster-edit-toggle]')?.addEventListener('click',()=>{
+      rosterEditing=!rosterEditing;
+      paint();
+      toast(rosterEditing?'已进入编辑模式，可添加、修改或删除教师':'已退出编辑模式，恢复只读查看','ok');
+    });
     root.querySelector('[data-leave-show-all]')?.addEventListener('click',()=>{leaveOnlyDate='';paint();});
     const dateInput=root.querySelector('#aprd-date');
     if(dateInput)dateInput.onchange=async e=>{
@@ -2282,7 +2289,8 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
         paint();
       });
     });
-    root.querySelector('[data-workspace-voice]').onclick=()=>{
+    const voiceBtn=root.querySelector('[data-workspace-voice]');
+    if(voiceBtn)voiceBtn.onclick=()=>{
       if(!grade)return;
       if(tab==='roster' && allGrades && grades.length>1){
         toast('请先选择语音登记所属的年级','warn');

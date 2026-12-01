@@ -705,7 +705,22 @@
 .aprd-unified .aprd-maintenance a,.aprd-unified .aprd-maintenance button {color:#526987}
 .aprd-unified .aprd-maintenance button {padding:0;border:0;background:none;cursor:pointer}
 
-.aprd-unified .aprd-roster-panel .aprd-grid-summary {margin:14px 0 0}
+.aprd-unified .aprd-roster-panel .aprd-grid-summary {margin:0 0 14px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.aprd-unified .aprd-duty.is-readonly {cursor:default;box-shadow:none}
+.aprd-unified .aprd-top-actions button[data-roster-edit-toggle] {
+  border-color:#c6d8f5;
+  background:#f4f8ff;
+  color:#165dff;
+  font-weight:600;
+}
+.aprd-unified .aprd-top-actions button:disabled {
+  opacity:.48;
+  cursor:not-allowed;
+}
+.aprd-unified .aprd-roster-panel.is-editing {
+  border:1.5px solid #93b8ff;
+  box-shadow:0 4px 14px rgba(22,93,255,.08);
+}
 .aprd-unified .aprd-time-range input.aprd-hhmm {width:54px}
 @media(max-width:600px){
   .aprd-unified .aprd-filter-fields > label:has(.aprd-time-range) {grid-column:1/-1}
