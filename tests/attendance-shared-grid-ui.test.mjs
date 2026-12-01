@@ -133,10 +133,16 @@ async function setup(options={}) {
   await render(root,{grade});
   return {root,saved,calls,exportedGrids,toasts,patchCalls,gets,reopen:()=>render(root,{grade})};
 }
-const selectTable=(root,type)=>{
+/* 坐班表现在默认只读，要先点「编辑」开关才开放逐格写入（用户 12-01 裁决）。
+   切走坐班表会自动退出编辑态，所以每次切回都补一次，测试才能验到真实可写交互。 */
+const selectTable=async(root,type,{edit=true}={})=>{
   const sel=root.querySelector('#aprd-table-type');
-  if(sel)return sel.change(type);
-  return root.querySelector(`[data-tab="${type}"]`).click();
+  if(sel)await sel.change(type);
+  else await root.querySelector(`[data-tab="${type}"]`).click();
+  if(type==='seat'&&edit){
+    const toggle=root.querySelector('[data-seat-edit-toggle]');
+    if(toggle&&!/data-seat-edit-toggle[^>]*>编辑中</.test(root.innerHTML))await toggle.click();
+  }
 };
 const control=(root,key,id='1')=>root.querySelectorAll('[data-grid-person]').find(element=>element.dataset.gridPerson===id&&element.dataset.gridKey===key);
 
@@ -171,7 +177,7 @@ test('坐班表、上课表、教研表名单与列一模一样，花名册只�
     assert.deepEqual(names(),expectedNamesByType[type],type+' 的名单要和坐班表一样全');
     assert.doesNotMatch(root.innerHTML,/暂无记录，请在坐班表勾选后确认生成/,'子表不再因为没记录收成空表');
     assert.equal(root.querySelectorAll('[data-grid-person]').length,expectedControls[type]);
-    assert.equal(root.querySelectorAll('[data-delete-work-record]').length,type==='seat'?0:2);
+    assert.equal(root.querySelectorAll('[data-delete-work-record]').length,2);
     /* 用户 11-12 裁决：去掉「保存本表」，改为点一下即自动保存 */
     assert.equal(root.querySelector('[data-grid-save]'),null);
     assert.equal(/保存本表/.test(root.innerHTML),false);
@@ -239,13 +245,14 @@ test('学科清单独立存储：没挂老师的学科也能筛选，改名连�
 
 test('按月按年查看：每人一行累计，写操作整排锁住只能回看',async()=>{
   const {root}=await setup();
-  await selectTable(root,'seat');
+  await selectTable(root,'seat',{edit:false});
   for(const period of ['month','year']) {
     await root.querySelector('#aprd-view-period').change(period);
     const html=root.innerHTML;
     assert.match(html,/累计教师/,'切到按'+period+'要有累计统计条');
     assert.match(html,/只读回看/,'按'+period+'要标出只读');
-    for(const selector of ['data-add-record','data-generate','data-workspace-voice'])
+    assert.doesNotMatch(html,/data-add-record/,'按'+period+'时新增入口要收起，不能写历史');
+    for(const selector of ['data-generate','data-workspace-voice'])
       assert.match(html,new RegExp(selector+'[^>]*disabled'),'按'+period+'时 '+selector+' 必须禁用');
     assert.doesNotMatch(html,/data-edit-sheet/,'按'+period+'时坐班表不应再有「编辑」按钮');
     /* 只读列不再吐出可点的格子，避免在累计视图里改历史 */
@@ -339,15 +346,17 @@ test('确认坐班表后语音速记紧邻新增按钮，保留行操作并隐�
   assert.equal(saved.seat.confirm_state,'confirmed');
   const checkActions=()=>{
     assert.doesNotMatch(root.innerHTML,/已确认/);
-    assert.match(root.innerHTML,/data-workspace-voice[^>]*>[^<]*语音速记<\/button><div class="aprd-top-actions"><button[^>]* data-add-record[ >]/);
+    /* 坐班表编辑开关插在语音速记和新增之间，这里验的是两者仍在同一个顶部工具栏、顺序不变。 */
+    assert.ok(root.innerHTML.indexOf('data-workspace-voice')>=0
+      && root.innerHTML.indexOf('data-add-record')>root.innerHTML.indexOf('data-workspace-voice'));
     for(const selector of ['[data-add-record]','[data-generate]',
-      '[data-roster-import]','[data-roster-export-toggle]','[data-edit="1"]','[data-disable="1"]']){
+      '[data-roster-import]','[data-roster-export-toggle]','[data-edit-work-record="1"]','[data-delete-work-record="1"]']){
       assert.ok(root.querySelector(selector),selector);
     }
     /* 「编辑」按钮已去掉（用户 11-25）：确认后新增与行内编辑/删除直接可用 */
     assert.doesNotMatch(root.innerHTML,/data-edit-sheet/);
     assert.doesNotMatch(root.innerHTML,/<button[^>]*data-add-record[^>]*disabled/);
-    assert.doesNotMatch(root.innerHTML,/<button[^>]*data-edit="1"[^>]*disabled/);
+    assert.doesNotMatch(root.innerHTML,/<button[^>]*data-edit-work-record="1"[^>]*disabled/);
   };
   checkActions();
   await reopen();
