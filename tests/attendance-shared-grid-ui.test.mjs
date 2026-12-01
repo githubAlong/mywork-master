@@ -133,46 +133,58 @@ async function setup(options={}) {
   await render(root,{grade});
   return {root,saved,calls,exportedGrids,toasts,patchCalls,gets,reopen:()=>render(root,{grade})};
 }
-/* 坐班表现在默认只读，要先点「编辑」开关才开放逐格写入（用户 12-01 裁决）。
-   切走坐班表会自动退出编辑态，所以每次切回都补一次，测试才能验到真实可写交互。 */
+/* 坐班表、教研表、请假表现在默认只读，要先点「编辑」开关才开放写入（用户 12-02 裁决）。
+   切走会自动退出编辑态，所以每次切回都补一次，测试才能验到真实可写交互。 */
 const selectTable=async(root,type,{edit=true}={})=>{
   const sel=root.querySelector('#aprd-table-type');
   if(sel)await sel.change(type);
   else await root.querySelector(`[data-tab="${type}"]`).click();
-  if(type==='seat'&&edit){
-    const toggle=root.querySelector('[data-seat-edit-toggle]');
-    if(toggle&&!/data-seat-edit-toggle[^>]*>编辑中</.test(root.innerHTML))await toggle.click();
+  if(['seat','research','leave'].includes(type)&&edit){
+    const toggle=root.querySelector(`[data-${type}-edit-toggle]`);
+    if(toggle&&!new RegExp(`data-${type}-edit-toggle[^>]*>编辑中<`).test(root.innerHTML))await toggle.click();
   }
 };
 const control=(root,key,id='1')=>root.querySelectorAll('[data-grid-person]').find(element=>element.dataset.gridPerson===id&&element.dataset.gridKey===key);
 
-test('坐班表默认只读：操作全在上方卡片，下面只有表，点编辑才出现操作列',async()=>{
-  const {root}=await setup();
-  await selectTable(root,'seat',{edit:false});
-  const html=root.innerHTML;
-  const controls=html.slice(html.indexOf('aprd-controls'),html.indexOf('aprd-panel'));
-  const panel=html.slice(html.indexOf('aprd-panel'));
-  /* 用户 12-02：筛选、确认生成、重置、状态行都在上方卡片，面板里不再有 */
-  for(const marker of ['aprd-filter','data-generate','data-reset-filters','aprd-toolbar','data-seat-edit-toggle'])
-    assert.ok(controls.includes(marker),marker+' 应在上方操作卡片');
-  for(const marker of ['class="aprd-filter"','data-generate','data-reset-filters','class="aprd-toolbar"'])
-    assert.ok(!panel.includes(marker),marker+' 不应留在表格面板');
-  /* 只读：无操作列、无格子控件、无导入、生成和语音禁用 */
-  assert.doesNotMatch(panel,/<th>操作<\/th>/);
-  assert.equal(root.querySelectorAll('[data-grid-person]').length,0);
-  assert.equal(root.querySelectorAll('[data-edit-work-record]').length,0);
-  assert.equal(root.querySelector('[data-roster-import]'),null);
-  assert.equal(root.querySelector('[data-add-record]'),null);
-  assert.match(html,/data-generate[^>]*disabled/);
-  assert.match(html,/data-workspace-voice[^>]*disabled/);
-  await root.querySelector('[data-seat-edit-toggle]').click();
-  const editing=root.innerHTML;
-  assert.match(editing,/<th>操作<\/th>/);
-  assert.ok(root.querySelectorAll('[data-grid-person]').length>0);
-  assert.ok(root.querySelector('[data-roster-import]'));
-  assert.ok(root.querySelector('[data-add-record]'));
-  assert.doesNotMatch(editing,/data-generate[^>]*disabled/);
-  assert.doesNotMatch(editing,/data-workspace-voice[^>]*disabled/);
+test('坐班表、教研表、请假表默认只读：操作全在上方卡片，下面只有表，点编辑才开放操作',async()=>{
+  const {root}=await setup({settings:{attendanceWorkspace:{leaves:[
+    {id:1,name:'李老师',subject:'语文',grade:'高一',type:'病假',start_date:'2000-01-01',end_date:'2999-12-31',days:1,hours:0,duration_unit:'day',remark:'感冒'},
+  ]}}});
+  for(const type of ['seat','research','leave']){
+    await selectTable(root,type,{edit:false});
+    const html=root.innerHTML;
+    const controls=html.slice(html.indexOf('aprd-controls'),html.indexOf('aprd-panel'));
+    const panel=html.slice(html.indexOf('aprd-panel'));
+    /* 用户 12-02：筛选、确认生成、重置、状态行都在上方卡片，面板里不再有 */
+    for(const marker of ['aprd-filter','data-generate','data-reset-filters','aprd-toolbar',`data-${type}-edit-toggle`])
+      assert.ok(controls.includes(marker),`${type}: ${marker} 应在上方操作卡片`);
+    for(const marker of ['class="aprd-filter"','data-generate','data-reset-filters','class="aprd-toolbar"'])
+      assert.ok(!panel.includes(marker),`${type}: ${marker} 不应留在表格面板`);
+    /* 只读：无操作列、无可写控件、生成和语音禁用 */
+    assert.doesNotMatch(panel,/<th>操作<\/th>/,type+' 只读时无操作列');
+    assert.equal(root.querySelectorAll('[data-grid-person]').length,0,type+' 只读时无格子控件');
+    assert.equal(root.querySelectorAll('[data-edit-work-record]').length,0);
+    assert.equal(root.querySelectorAll('[data-edit-leave]').length,0);
+    assert.equal(root.querySelectorAll('[data-leave-note]').length,0);
+    assert.equal(root.querySelector('[data-roster-import]'),null);
+    assert.equal(root.querySelector(type==='leave'?'[data-add-leave]':'[data-add-record]'),null);
+    assert.match(html,/data-generate[^>]*disabled/,type+' 只读时确认生成禁用');
+    assert.match(html,/data-workspace-voice[^>]*disabled/,type+' 只读时语音速记禁用');
+    await root.querySelector(`[data-${type}-edit-toggle]`).click();
+    const editing=root.innerHTML;
+    assert.match(editing,/<th>操作<\/th>/,type+' 编辑时出现操作列');
+    if(type==='leave'){
+      assert.ok(root.querySelector('[data-add-leave]'));
+      assert.ok(root.querySelector('[data-edit-leave="1"]'));
+      assert.ok(root.querySelector('[data-leave-note="1"]'));
+    }else{
+      assert.ok(root.querySelectorAll('[data-grid-person]').length>0);
+      assert.ok(root.querySelector('[data-roster-import]'));
+      assert.ok(root.querySelector('[data-add-record]'));
+    }
+    assert.doesNotMatch(editing,/data-generate[^>]*disabled/);
+    assert.doesNotMatch(editing,/data-workspace-voice[^>]*disabled/);
+  }
 });
 
 test('坐班表、上课表、教研表名单与列一模一样，花名册只维护名单',async()=>{
@@ -238,10 +250,10 @@ test('花名册默认只读并移除筛选栏，其余五张表共用搜索、�
     await selectTable(root,type);
     const html=root.innerHTML;
     const markers=['id="aprd-search"','data-workspace-voice',addSelector[type],'id="aprd-table-type"','id="aprd-subject"','data-generate'];
-    if(type==='leave'||type==='summary')assert.match(html,/data-edit-sheet/);
+    if(type==='summary')assert.match(html,/data-edit-sheet/);
     const positions=markers.map(marker=>html.indexOf(marker));
     assert.ok(positions.every((pos,index)=>pos>=0&&(!index||pos>positions[index-1])),type+' 表的工具栏和筛选顺序');
-    if(['seat','class','research'].includes(type)){
+    if(['seat','class','research','leave'].includes(type)){
       assert.doesNotMatch(html,/data-edit-sheet/,type+' 表不应再有「编辑」按钮');
     }
     assert.doesNotMatch(html,/data-subject-manager/,'学科管理按钮已去掉');
@@ -400,7 +412,7 @@ test('请假表在自己的工具栏确认，空结果也会保存',async()=>{
   const {root,toasts,calls,saved}=await setup();
   await selectTable(root,'leave');
   assert.match(root.innerHTML,/data-tab="leave" class="on">请假表</);
-  assert.ok(root.querySelector('[data-edit-sheet]'));
+  assert.ok(root.querySelector('[data-leave-edit-toggle]'));
   await root.querySelector('[data-generate]').click();
   assert.match(root.querySelector('[data-tab="leave"]').attributes.class,/on/,'生成后应切到请假页');
   assert.ok(toasts.some(item=>/请假表已确认生成/.test(item.message)),'要有生成成功提示');
