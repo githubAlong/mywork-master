@@ -146,6 +146,35 @@ const selectTable=async(root,type,{edit=true}={})=>{
 };
 const control=(root,key,id='1')=>root.querySelectorAll('[data-grid-person]').find(element=>element.dataset.gridPerson===id&&element.dataset.gridKey===key);
 
+test('坐班表默认只读：操作全在上方卡片，下面只有表，点编辑才出现操作列',async()=>{
+  const {root}=await setup();
+  await selectTable(root,'seat',{edit:false});
+  const html=root.innerHTML;
+  const controls=html.slice(html.indexOf('aprd-controls'),html.indexOf('aprd-panel'));
+  const panel=html.slice(html.indexOf('aprd-panel'));
+  /* 用户 12-02：筛选、确认生成、重置、状态行都在上方卡片，面板里不再有 */
+  for(const marker of ['aprd-filter','data-generate','data-reset-filters','aprd-toolbar','data-seat-edit-toggle'])
+    assert.ok(controls.includes(marker),marker+' 应在上方操作卡片');
+  for(const marker of ['class="aprd-filter"','data-generate','data-reset-filters','class="aprd-toolbar"'])
+    assert.ok(!panel.includes(marker),marker+' 不应留在表格面板');
+  /* 只读：无操作列、无格子控件、无导入、生成和语音禁用 */
+  assert.doesNotMatch(panel,/<th>操作<\/th>/);
+  assert.equal(root.querySelectorAll('[data-grid-person]').length,0);
+  assert.equal(root.querySelectorAll('[data-edit-work-record]').length,0);
+  assert.equal(root.querySelector('[data-roster-import]'),null);
+  assert.equal(root.querySelector('[data-add-record]'),null);
+  assert.match(html,/data-generate[^>]*disabled/);
+  assert.match(html,/data-workspace-voice[^>]*disabled/);
+  await root.querySelector('[data-seat-edit-toggle]').click();
+  const editing=root.innerHTML;
+  assert.match(editing,/<th>操作<\/th>/);
+  assert.ok(root.querySelectorAll('[data-grid-person]').length>0);
+  assert.ok(root.querySelector('[data-roster-import]'));
+  assert.ok(root.querySelector('[data-add-record]'));
+  assert.doesNotMatch(editing,/data-generate[^>]*disabled/);
+  assert.doesNotMatch(editing,/data-workspace-voice[^>]*disabled/);
+});
+
 test('坐班表、上课表、教研表名单与列一模一样，花名册只维护名单',async()=>{
   const {root}=await setup();
   const headers=()=>[...root.innerHTML.matchAll(/<th>(.*?)<\/th>/g)].map(match=>match[1]);
