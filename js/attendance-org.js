@@ -473,7 +473,8 @@ export async function renderAttendanceOrg(root) {
     const rows = list.map((s, i) => {
       const name = String(s.name || '');
       const names = bySubject.get(name.trim()) || [];
-      const maxShow = 6;
+      /* 一行最多展示 10 个位置：前 9 个姓名，第 10 个位置显示剩余人数。 */
+      const maxShow = 9;
       const shownChips = names.slice(0, maxShow).map((n) => `<span class="org-teacher-chip">${esc(n)}</span>`).join('');
       const rest = names.length - maxShow;
       const more = rest > 0 ? `<button type="button" class="org-teacher-more" data-act="subject-teachers" data-subject="${esc(name)}" data-names="${esc(JSON.stringify(names))}">+${rest} 人</button>` : '';
