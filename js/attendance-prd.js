@@ -90,6 +90,9 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
   let teachers = [], allTeachers = [], tables = [], details = {}, leaveRecords = [], prefs = {};
   let timetableSettings = {}, timetableCourses = [], timetablePeriods = [], periodTimeEdits = {};
   let generating = false, editingSheet = '', rosterEditing = false;
+  /* 坐班表默认只读；仅在编辑模式开放新建、修改、删除及确认/重置。 */
+  let seatEditing = false;
+  let seatEditSnapshot = null;
   /* 查看周期：日 = 当天逐节录入；月 / 年 = 每人一行累计、只读回看，六张表共用同一个开关。
      汇总表例外：它的「按月」一直是可编辑可生成的月快照，只有「按年」退成只读累计。 */
   let viewPeriod = 'day', summaryMonth = date.slice(0,7), viewYear = date.slice(0,4);
@@ -1610,6 +1613,8 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       +'<button type="button" class="primary aprd-add-btn" data-add'+(!rosterEditing||locked?' disabled':'')
       +'>＋ 添加教师</button>';
     const [action,label]=ADD_ACTIONS[type]||['data-add-record','新增'];
+    if(type==='seat') return '<button type="button" class="aprd-op '+(seatEditing?'on':'')+'" data-seat-edit-toggle>'+(seatEditing?'编辑中':'编辑')+'</button>'
+      +(seatEditing ? '<button type="button" class="aprd-op primary" data-seat-confirm>确定</button><button type="button" class="aprd-op" data-seat-cancel>取消（重置）</button><button type="button" class="primary aprd-add-btn" '+action+'>＋ '+esc(label)+'</button>' : '');
     return '<button type="button" class="primary aprd-add-btn" '+action+(locked||addButtonLocked(type)?' disabled':'')+'>＋ '+esc(label)+'</button>';
   };
   const generateButtonHtml = locked => '<button type="button" class="primary" data-generate'
@@ -1673,8 +1678,8 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
     const result = isEditing(type) ? null : confirmedResult(type);
     /* 「编辑」按钮去掉后（用户 11-25），坐班/上课/教研不再分查看态和编辑态：
        已确认的表展示确认快照，一旦点写任何格子就自动切回编辑中的草稿。 */
-    const editable = type !== 'roster';
-    const isWorksheet=type==='class'||type==='research';
+    const editable = type !== 'roster' && (type !== 'seat' || seatEditing);
+    const isWorksheet=type==='seat'||type==='class'||type==='research';
     const dirtyKeys = sheetDirtyKeys(type);
     const entries = type==='roster' ? visibleRoster().map(teacher=>({teacher}))
       /* 上课表/教研表的名单和坐班表一样全：没登记的人就是几格空白，
@@ -2147,7 +2152,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       +'<span class="aprd-time-sep">—</span>'
       +'<input class="aprd-hhmm" type="text" id="aprd-end" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="18:35" title="24 小时制，如 18:35" value="'+periodRange[1]+'">'
       +'</span></label>')
-      +subjectFilterHtml()+'</div><div class="aprd-filter-actions">'+generateButtonHtml(locked||(!grade&&!isRoster))
+      +subjectFilterHtml()+'</div><div class="aprd-filter-actions">'+generateButtonHtml(locked||(!grade&&!isRoster)||(tab==='seat'&&!seatEditing))
       +'<button type="button" data-reset-filters>↺ 重置</button></div></div>')
       +'<nav class="aprd-tabs aprd-tabs-hidden" hidden aria-hidden="true">'+TABS.map(([id,label])=>'<button data-tab="'+id+'" class="'+(tab===id?'on':'')+'">'+label+'</button>').join('')+'</nav>'
       +batch+content+'</section>'
@@ -2161,6 +2166,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
     });
     const switchTable = async target => {
       if(busy || generating || target===tab || !await flushBeforeSwitch())return;
+      if(tab==='seat' && target!=='seat'){seatEditing=false;seatEditSnapshot=null;}
       tab=target;
       if(viewPeriod==='day')paint();
       else await refreshView();
@@ -2196,6 +2202,27 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       rosterEditing=!rosterEditing;
       paint();
       toast(rosterEditing?'已进入编辑模式，可添加、修改或删除教师':'已退出编辑模式，恢复只读查看','ok');
+    });
+    root.querySelector('[data-seat-edit-toggle]')?.addEventListener('click',async()=>{
+      if(generating)return;
+      if(!seatEditing){
+        seatEditSnapshot=JSON.parse(JSON.stringify(getDraftRows('seat')));
+        seatEditing=true;
+        paint();
+        toast('已进入坐班表编辑模式','ok');
+      }
+    });
+    root.querySelector('[data-seat-confirm]')?.addEventListener('click',async()=>{
+      if(generating||!seatEditing)return;
+      if(!await flushBeforeSwitch())return;
+      seatEditSnapshot=null;seatEditing=false;paint();toast('坐班表修改已确认','ok');
+    });
+    root.querySelector('[data-seat-cancel]')?.addEventListener('click',async()=>{
+      if(generating||!seatEditing)return;
+      clearTimeout(autoSaveTimer);pendingAutoSave=null;
+      seatEditSnapshot=null;seatEditing=false;
+      await load();
+      toast('已取消坐班表修改','ok');
     });
     root.querySelector('[data-leave-show-all]')?.addEventListener('click',()=>{leaveOnlyDate='';paint();});
     const dateInput=root.querySelector('#aprd-date');
@@ -2417,7 +2444,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       const type=tab, teacher=teachers.find(item=>String(item.id)===button.dataset.editWorkRecord);
       if(!teacher||generating)return;
       const state=worksheetState(teacher,type,getDraftRows(type));
-      const keys=type==='class'?['class','listen']:['research'];
+      const keys=type==='class'?['class','listen']:type==='seat'?['sit','class','listen','research']:['research'];
       const options=[{value:'u',label:'空白'},{value:'y',label:'√'},{value:'n',label:'×'}];
       const fields=keys.map(key=>({key,label:key==='listen'?'听课人':GRID_STATE_LABELS[key],type:'select',options}));
       openEditor('编辑考勤记录 · '+teacher.name,[...fields,{key:'remark',label:'备注'}],state,async data=>{
