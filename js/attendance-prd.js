@@ -1303,7 +1303,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
     openEditor(record?'修改请假记录':'登记请假',[
       /* 教师直接手输：全校名单太长，下拉翻半天反而慢 */
       {key:'teacher',label:'教师姓名',type:'text',required:true},
-      {key:'type',label:'类型',type:'select',options:[{value:'',label:'无（取消请假）'},...LEAVE_TYPES.map(x=>({value:x,label:x}))]},
+      {key:'type',label:'类型',type:'select',options:[{value:'',label:'取消请假'},...LEAVE_TYPES.map(x=>({value:x,label:x}))]},
       {key:'start_date',label:'开始日期',type:'date'},
       {key:'end_date',label:'结束日期',type:'date'},
       /* 时长单位放在时长上方，支持 小时/天/月；天用 上午/下午/1天（用户 11-15 要求），状态不再让用户选 */
@@ -1753,11 +1753,11 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       const shown = view.leave
         ? {...view, class:'u', sit:'u', listen:'u', research:'u', listenStatus:'u', researchStatus:'u'}
         : view;
-      /* 状态格做成下拉样式（设计稿）：点一下按 空白→√→×→空白 循环。
-         未登记统一写「空白」，可编辑时右侧带一个小箭头。 */
+      /* 状态格做成下拉样式（设计稿）：点一下按 空→√→×→空 循环。
+         用户 12-01 要求：未登记格子不再显示「空白」二字，留空即可；功能不变。 */
       const mark = (key,value) => {
         value = value === 'y' || value === 'n' ? value : 'u';
-        const label = value === 'y' ? '√' : value === 'n' ? '×' : '空白';
+        const label = value === 'y' ? '√' : value === 'n' ? '×' : '';
         const stateText = value === 'y' ? '正常' : value === 'n' ? '异常' : '未登记';
         const aria = 'aria-label="'+esc(teacher.name+' '+({class:'上课',sit:'坐班',listen:'听课',research:'教研'}[key])+'：'+stateText)+'"';
         /* 点格子接着「屏幕上这一格」往下循环，不能按合并前的原始值走：
@@ -1770,7 +1770,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       const listen = shown.listenStatus || (shown.listen === true ? 'y' : shown.listen);
       const research = shown.researchStatus || (shown.research === true ? 'y' : shown.research);
       const leave = editableKey('leave') ? '<span class="aprd-leave-wrap'+(view.leave?' on':'')+'"><select class="aprd-leave-select '+(view.leave?'on':'')+'" data-grid-person="'+esc(teacher.id)+'" data-grid-key="leave" aria-label="'+esc(teacher.name+' 请假')+'">'
-        +['',...new Set([...LEAVE_TYPES,view.leave].filter(Boolean))].map(value=>'<option value="'+esc(value)+'" '+(view.leave===value?'selected':'')+'>'+esc(value||'无')+'</option>').join('')+'</select><i class="aprd-caret" aria-hidden="true"></i></span>'
+        +['',...new Set([...LEAVE_TYPES,view.leave].filter(Boolean))].map(value=>'<option value="'+esc(value)+'" '+(view.leave===value?'selected':'')+'>'+esc(value||'')+'</option>').join('')+'</select><i class="aprd-caret" aria-hidden="true"></i></span>'
         : (view.leave?'<span class="aprd-mark leave">'+esc(view.leave)+'</span>':'<span class="aprd-mark ap-placeholder">—</span>');
       /* 请假时间（用户 11-24）：小时 / 天（上午·下午·全天）/ 月，数字 + 单位两个控件。
          值按「本格子填过的 → 当天请假记录 → 默认全天」取，没登记请假的人这一格只显示「—」。 */
@@ -2445,7 +2445,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       if(!teacher||generating)return;
       const state=worksheetState(teacher,type,getDraftRows(type));
       const keys=type==='class'?['class','listen']:type==='seat'?['sit','class','listen','research']:['research'];
-      const options=[{value:'u',label:'空白'},{value:'y',label:'√'},{value:'n',label:'×'}];
+      const options=[{value:'u',label:'未登记'},{value:'y',label:'√'},{value:'n',label:'×'}];
       const fields=keys.map(key=>({key,label:key==='listen'?'听课人':GRID_STATE_LABELS[key],type:'select',options}));
       openEditor('编辑考勤记录 · '+teacher.name,[...fields,{key:'remark',label:'备注'}],state,async data=>{
         const leaveText = rowLeaveOf(teacher);
