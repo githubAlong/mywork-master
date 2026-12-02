@@ -187,6 +187,37 @@ test('坐班表、上课表、教研表、请假表默认只读：操作全在�
   }
 });
 
+test('汇总表筛选、确认生成、重置和工具栏都在上方卡片，面板只留统计与表格',async()=>{
+  const {root}=await setup();
+  await selectTable(root,'summary');
+  const split=()=>{
+    const html=root.innerHTML, at=html.indexOf('aprd-panel');
+    return {controls:html.slice(html.indexOf('aprd-controls'),at),panel:html.slice(at)};
+  };
+  let {controls,panel}=split();
+  for(const marker of ['aprd-filter','data-generate','data-reset-filters','aprd-toolbar','data-edit-sheet','data-add-summary'])
+    assert.ok(controls.includes(marker),'汇总表 '+marker+' 应在上方操作卡片');
+  for(const marker of ['class="aprd-filter"','data-generate','data-reset-filters','class="aprd-toolbar"'])
+    assert.ok(!panel.includes(marker),'汇总表 '+marker+' 不应留在表格面板');
+  assert.ok(panel.includes('class="aprd-kpis'),'面板保留统计条');
+  assert.ok(panel.includes('<table>'),'面板保留表格');
+  assert.doesNotMatch(controls,/data-generate[^>]*disabled/,'按日汇总的确认生成可用');
+
+  /* 按月是可编辑快照，工具栏同样要留在上方；加载完再断言。 */
+  await root.querySelector('#aprd-view-period').change('month');
+  for(let i=0;i<20&&!/<div class="aprd-kpis/.test(root.innerHTML);i+=1) await new Promise(r=>setImmediate(r));
+  ({controls,panel}=split());
+  assert.ok(controls.includes('id="aprd-summary-month"'),'按月快照的月份筛选在上方');
+  assert.ok(controls.includes('aprd-toolbar')&&!panel.includes('class="aprd-toolbar"'),'按月快照工具栏在上方');
+
+  /* 按年是只读累计，工具栏也跟着上移。 */
+  await root.querySelector('#aprd-view-period').change('year');
+  for(let i=0;i<20&&!/<div class="aprd-kpis/.test(root.innerHTML);i+=1) await new Promise(r=>setImmediate(r));
+  ({controls,panel}=split());
+  assert.ok(controls.includes('按年查看'),'按年累计区间在上方工具栏');
+  assert.ok(!panel.includes('class="aprd-toolbar"'),'按年累计面板内不再有工具栏');
+});
+
 test('坐班表、上课表、教研表名单与列一模一样，花名册只维护名单',async()=>{
   const {root}=await setup();
   const headers=()=>[...root.innerHTML.matchAll(/<th>(.*?)<\/th>/g)].map(match=>match[1]);
