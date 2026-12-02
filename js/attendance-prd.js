@@ -90,8 +90,8 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
   let teachers = [], allTeachers = [], tables = [], details = {}, leaveRecords = [], prefs = {};
   let timetableSettings = {}, timetableCourses = [], timetablePeriods = [], periodTimeEdits = {};
   let generating = false, editingSheet = '', rosterEditing = false;
-  /* 坐班表、教研表、请假表默认只读、操作区全部上移；仅在编辑模式开放新建、修改、删除及确认/重置。 */
-  const TOP_EDIT_TABS = new Set(['seat', 'research', 'leave']);
+  /* 坐班/上课/教研/请假表默认只读、操作区全部上移；仅在编辑模式开放新建、修改、删除及确认/重置。 */
+  const TOP_EDIT_TABS = new Set(['seat', 'class', 'research', 'leave']);
   const isTopEditTab = type => TOP_EDIT_TABS.has(type);
   let topEditTab = '';
   const isTopEditOpen = type => topEditTab === type;
@@ -1855,7 +1855,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
         '<div class="aprd-kpi'+(label==='请假教师'?' leave':'')+'"><b>'+value+'</b><span>'+label+'</span></div>').join('')+'</div>';
     const sheetToolbar = '<div class="aprd-toolbar"><div class="aprd-toolbar-main">'+tools+'</div>'
       +'<span class="aprd-filter-count">当前筛：'+esc(subject||'全部学科')+' · '+listedTeachers.length+' 位教师</span></div>';
-    /* 用户 12-02：坐班/教研的操作区整体移到上方操作卡片，下面只留统计条和表格。 */
+    /* 用户 12-02：坐班/上课/教研的操作区整体移到上方操作卡片，下面只留统计条和表格。 */
     if(isTopEditTab(type))topToolbar=sheetToolbar;
     return (type==='roster'||isTopEditTab(type)?'':sheetToolbar)
       +summaryStrip
@@ -2142,7 +2142,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
     const departments=[...new Set([...orgDepartments.map(item=>item.name),...rosterTeachers.map(deptOf),...Object.values(prefs.departments||{}).flat()].filter(Boolean))];
     const options=(values,selected)=>values.map(([value,label])=>'<option value="'+esc(value)+'"'
       +(value===selected?' selected':'')+'>'+esc(label)+'</option>').join('');
-    /* 用户 12-02：坐班/教研/请假表把筛选/确认生成/重置和状态行都放进上方操作卡片，
+    /* 用户 12-02：坐班/上课/教研/请假表把筛选/确认生成/重置和状态行都放进上方操作卡片，
        下面面板只剩标题、统计条和表格；其余表保持原布局。 */
     const topControls = isTopEditTab(tab);
     const topEditing = isTopEditOpen(tab);

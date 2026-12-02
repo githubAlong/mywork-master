@@ -133,24 +133,24 @@ async function setup(options={}) {
   await render(root,{grade});
   return {root,saved,calls,exportedGrids,toasts,patchCalls,gets,reopen:()=>render(root,{grade})};
 }
-/* 坐班表、教研表、请假表现在默认只读，要先点「编辑」开关才开放写入（用户 12-02 裁决）。
+/* 坐班表、上课表、教研表、请假表现在默认只读，要先点「编辑」开关才开放写入（用户 12-02 裁决）。
    切走会自动退出编辑态，所以每次切回都补一次，测试才能验到真实可写交互。 */
 const selectTable=async(root,type,{edit=true}={})=>{
   const sel=root.querySelector('#aprd-table-type');
   if(sel)await sel.change(type);
   else await root.querySelector(`[data-tab="${type}"]`).click();
-  if(['seat','research','leave'].includes(type)&&edit){
+  if(['seat','class','research','leave'].includes(type)&&edit){
     const toggle=root.querySelector(`[data-${type}-edit-toggle]`);
     if(toggle&&!new RegExp(`data-${type}-edit-toggle[^>]*>编辑中<`).test(root.innerHTML))await toggle.click();
   }
 };
 const control=(root,key,id='1')=>root.querySelectorAll('[data-grid-person]').find(element=>element.dataset.gridPerson===id&&element.dataset.gridKey===key);
 
-test('坐班表、教研表、请假表默认只读：操作全在上方卡片，下面只有表，点编辑才开放操作',async()=>{
+test('坐班表、上课表、教研表、请假表默认只读：操作全在上方卡片，下面只有表，点编辑才开放操作',async()=>{
   const {root}=await setup({settings:{attendanceWorkspace:{leaves:[
     {id:1,name:'李老师',subject:'语文',grade:'高一',type:'病假',start_date:'2000-01-01',end_date:'2999-12-31',days:1,hours:0,duration_unit:'day',remark:'感冒'},
   ]}}});
-  for(const type of ['seat','research','leave']){
+  for(const type of ['seat','class','research','leave']){
     await selectTable(root,type,{edit:false});
     const html=root.innerHTML;
     const controls=html.slice(html.indexOf('aprd-controls'),html.indexOf('aprd-panel'));
