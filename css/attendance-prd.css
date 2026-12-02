@@ -677,7 +677,7 @@
 .aprd-unified .aprd-filter input[type=date] {width:136px}
 .aprd-unified .aprd-filter input[type=time] {width:87px}
 .aprd-unified .aprd-filter-actions button {height:37px}
-/* 坐班表（用户 12-02）：筛选行和状态行挪进上方操作卡片，与部门/年级行用同一种分隔线 */
+/* 坐班/上课/教研/请假表（用户 12-02）：筛选行和状态行挪进上方操作卡片，与部门/年级行用同一种分隔线 */
 .aprd-unified .aprd-controls .aprd-filter {margin:14px 0 0;padding:14px 0 0;border-bottom:0;border-top:1px solid #e1e8f3}
 .aprd-unified .aprd-controls .aprd-toolbar {margin:12px 0 0}
 .aprd-unified .aprd-filter-actions button:disabled,
