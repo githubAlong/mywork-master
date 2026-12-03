@@ -434,7 +434,7 @@ test('请假时段按 24 小时制显示，页面里不再出现上午/下午',a
   /* 编辑器的下拉选项由作息表推导，不再是写死的 上午/下午/1天 */
   assert.match(source,/leaveDayParts\(\)/);
   assert.doesNotMatch(source,/\['上午',\s*'下午',\s*'1天'\]/);
-  assert.match(source,/dayPart\.innerHTML=parts\.map/);
+  assert.match(source,/dayParts\.map\(part=>\(\{value:part\.label/);
 });
 
 test('按月按年回看时收掉按日的批量入口，顶部换成累计区间',async()=>{

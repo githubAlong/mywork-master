@@ -466,6 +466,33 @@ export function parseLeaveDuration(amount, unit='day') {
   if(unit==='month') return {duration:value,duration_unit:'month',days:value*30,hours:0,months:value};
   return {duration:value,duration_unit:unit,days:unit==='day'?value:0,hours:unit==='hour'?value:0};
 }
+export function calculateLeaveDuration({
+  start_date, end_date, start_time, end_time, duration_unit = 'day', day_part, days: manual,
+}) {
+  const dateValue = value => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return NaN;
+    const date = new Date(value + 'T00:00:00Z');
+    return Number.isFinite(date.valueOf()) && date.toISOString().slice(0, 10) === value ? date.valueOf() : NaN;
+  };
+  const start = dateValue(start_date), end = dateValue(end_date);
+  if (!Number.isFinite(start) || !Number.isFinite(end)) throw new Error('请选择有效的开始日期和结束日期');
+  if (end < start) throw new Error('结束日期不能早于开始日期');
+  const calendarDays = (end - start) / 86400000 + 1;
+  if (String(manual ?? '').trim()) return parseLeaveDuration(manual, duration_unit);
+  if (duration_unit === 'day') return parseLeaveDuration(calendarDays === 1 && day_part ? day_part : calendarDays, 'day');
+  if (duration_unit === 'month') return { ...parseLeaveDuration(calendarDays / 30, 'month'), days: calendarDays };
+  if (duration_unit !== 'hour') throw new Error('请选择请假时长单位');
+  const clockMinutes = value => {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value || '')) return NaN;
+    return Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
+  };
+  const from = clockMinutes(start_time), to = clockMinutes(end_time);
+  if (!Number.isFinite(from) || !Number.isFinite(to)) throw new Error('请选择开始时间和结束时间');
+  const minutes = (calendarDays - 1) * 1440 + to - from;
+  if (minutes <= 0) throw new Error('结束时间必须晚于开始时间');
+  return parseLeaveDuration(minutes / 60, 'hour');
+}
+
 export function formatLeaveDuration(record) {
   const days = Number(record?.days) || 0;
   /* 时段按 24 小时制显示（用户 11-22 要求）：历史「上午/下午/整天」也换成作息表钟点段，

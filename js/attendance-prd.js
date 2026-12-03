@@ -10,7 +10,7 @@ import { readXlsx, readDelimited } from './xlsx-lite.js';
 import { ROSTER_SUBJECTS } from './roster-structure.mjs';
 import { keeperForDailySlot, normalizeTeacherName, normalizeSubject } from './attendance-domain.mjs';
 import {
-  DEFAULT_PERIODS, LEAVE_TYPES, ATTENDANCE_COLUMNS, buildAttendanceExportGrid, parseLeaveDuration, formatLeaveDuration,
+  DEFAULT_PERIODS, LEAVE_TYPES, ATTENDANCE_COLUMNS, buildAttendanceExportGrid, calculateLeaveDuration, formatLeaveDuration,
   nextTriState, activeLeavesFor, deriveRosterState, calculateDailySummary,
   matchesAttendancePeriod, deriveTableGridState, updateTeacherGrid, mergeTeacherGridRows, matchesGridTeacher, paginateExportGrid,
   splitAttendanceExportGrid, resolveSingleGridState,
@@ -1375,7 +1375,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
     };
   };
 
-  const openEditor = (title, fields, initial, onSave) => {
+  const openEditor = (title, fields, initial, onSave, setupForm) => {
     const dialog = document.createElement('div'); dialog.className='aprd-dialog';
     dialog.innerHTML = '<form class="aprd-editor"><h3>'+esc(title)+'</h3>'+
       fields.map(f=>{
@@ -1392,24 +1392,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       '<div class="aprd-foot"><button type="button" data-cancel>取消</button><button class="primary" type="submit">保存</button></div></form>';
     (root.querySelector('.attendance-prd') || root).append(dialog); const form=dialog.querySelector('form');
     classPicker(form.elements.namedItem('class_name'), { courses: timetableCourses, qualified: true });
-    /* 时长单位=天 时，时长换成作息表的 24 小时钟点段；小时/月仍用数字（用户 11-22 要求，不再分上午下午） */
-    const durationUnit=form.querySelector('[name="duration_unit"]');
-    const durationInput=form.querySelector('[name="days"]');
-    if(durationUnit&&durationInput){
-      const parts=leaveDayParts();
-      const dayPart=document.createElement('select');
-      dayPart.name='day_part';dayPart.hidden=true;
-      dayPart.innerHTML=parts.map(part=>'<option value="'+escAttr(part.label)+'">'+esc(part.label+'（'+part.days+'天）')+'</option>').join('');
-      if(initial.day_part)dayPart.value=leaveDayPartLabel(initial.day_part);
-      durationInput.after(dayPart);
-      const syncDurationMode=()=>{
-        const byDay=durationUnit.value==='day';
-        durationInput.hidden=byDay;durationInput.disabled=byDay;
-        dayPart.hidden=!byDay;dayPart.disabled=!byDay;
-      };
-      durationUnit.addEventListener('change',syncDurationMode);
-      syncDurationMode();
-    }
+    setupForm?.(form);
     const cancel=dialog.querySelector('[data-cancel]');
     const submit=form.querySelector('[type="submit"]');
     cancel.onclick=()=>dialog.remove();
@@ -1426,13 +1409,18 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
   const editLeaveRecord = (record = null, defaultTeacher = null, { fixedTeacher = false } = {}) => {
     const recordName=record?.name||record?.teacher||'';
     const unitOf=record?.duration_unit==='month'?'month':record?.duration_unit==='hour'?'hour':'day';
-    /* 历史数据存的「上午/下午/整天」编辑时统一回显成作息表钟点段（用户 11-22 要求） */
-    const dayParts = leaveDayParts();
-    const legacyUnitPart = record?.duration_unit === 'morning' ? dayParts[0].label
-      : record?.duration_unit === 'afternoon' ? dayParts[1].label : '';
-    const dayPartOf = leaveDayPartLabel(record?.day_part) || legacyUnitPart
-      || (Number(record?.days ?? record?.duration ?? 1) >= 1 ? dayParts[2].label : dayParts[0].label);
-    const amountOf=unitOf==='day'?dayPartOf:(record?.months??record?.hours??record?.duration??1);
+    const startDate = record?.start_date || date;
+    const endDate = record?.end_date || startDate;
+    const [startTime,endTime] = resolvePeriodRange(period);
+    const dayParts = leaveDayParts().slice(0, 2);
+    const legacyPart = record?.duration_unit === 'morning' ? '上午' : record?.duration_unit === 'afternoon' ? '下午' : '';
+    const recordPart = leaveDayPartLabel(record?.day_part || legacyPart);
+    const dayPart = startDate===endDate && dayParts.some(part=>part.label===recordPart) ? recordPart : '';
+    // 旧记录的小时/月数没有起止钟点，保留原值供编辑；旧的全天档位不能覆盖实际日期跨度。
+    const legacyManual = record?.duration_manual == null
+      && (unitOf!=='day' || (!recordPart && !dayPart));
+    const storedAmount = unitOf==='hour' ? record?.hours : unitOf==='month' ? record?.months : record?.days;
+    const amount = record && (record.duration_manual || legacyManual) ? (storedAmount || record.duration || '') : '';
     openEditor(record?'修改请假记录':'登记请假',[
       /* 教师直接手输：全校名单太长，下拉翻半天反而慢 */
       {key:'teacher',label:'教师姓名',type:'text',required:true,readOnly:fixedTeacher},
@@ -1441,25 +1429,30 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       ]},
       {key:'start_date',label:'开始日期',type:'date'},
       {key:'end_date',label:'结束日期',type:'date'},
-      /* 时长单位放在时长上方，支持 小时/天/月；天用 上午/下午/1天（用户 11-15 要求），状态不再让用户选 */
+      // 日期、钟点和时段用于自动计算，手填时长只覆盖计算结果。
       {key:'duration_unit',label:'时长单位',type:'select',options:[
         {value:'hour',label:'小时'},
         {value:'day',label:'天'},
         {value:'month',label:'月'},
       ]},
-      {key:'days',label:'请假时长',type:'number',min:'0.01',step:'any'},
+      {key:'start_time',label:'开始时间',type:'time'},
+      {key:'end_time',label:'结束时间',type:'time'},
+      {key:'day_part',label:'当天时段',type:'select',options:[
+        {value:'',label:'全天'},...dayParts.map(part=>({value:part.label,label:part.label+'（0.5天）'})),
+      ]},
+      {key:'days',label:'请假时长（选填，留空自动计算）',type:'number',min:'0.01',step:'any'},
       {key:'remark',label:'备注',type:'textarea'},
     ],{
       teacher:recordName||defaultTeacher?.name||'',
-      type:record?.type||'',start_date:record?.start_date||date,end_date:record?.end_date||date,
-      days:amountOf,duration_unit:unitOf,day_part:dayPartOf,remark:record?.remark||'',
+      type:record?.type||'',start_date:startDate,end_date:endDate,
+      start_time:record?.start_time||startTime,end_time:record?.end_time||endTime,
+      days:amount,duration_unit:unitOf,day_part:dayPart,remark:record?.remark||'',
     },async data=>{
       const teacherName=String((fixedTeacher?defaultTeacher?.name:data.teacher)||'').trim();
       if(data.type && !teacherName)throw new Error('请填写教师姓名');
       if(!record && !data.type)throw new Error('请选择请假类型');
       const who=fixedTeacher ? defaultTeacher : teachers.find(x=>x.name===teacherName);
-      const duration = data.type ? parseLeaveDuration(data.duration_unit==='day'?data.day_part:data.days,data.duration_unit) : null;
-      if(data.type && data.end_date < data.start_date)throw new Error('结束日期不能早于开始日期');
+      const duration = data.type ? calculateLeaveDuration(data) : null;
       await setGridLeaveMark(record,data.type||'');
       await queueSave(async()=>{
         const next=record ? leaveRecords.filter(x=>String(x.id)!==String(record.id)) : leaveRecords.slice();
@@ -1468,8 +1461,11 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
             ...(record||{}),id:record?.id||Date.now(),grade:record?.grade||who?.grade||grade,
             name:teacherName,
             subject:(teacherName===recordName ? record?.subject : '')||who?.subject||record?.subject||'',
-            type:data.type,start_date:data.start_date||date,end_date:data.end_date||data.start_date||date,
-            ...duration,status:record?.status||'已批',remark:data.remark||'',
+            type:data.type,start_date:data.start_date,end_date:data.end_date,
+            start_time:data.duration_unit==='hour'?data.start_time||'':'',
+            end_time:data.duration_unit==='hour'?data.end_time||'':'',
+            ...duration,day_part:duration.day_part||'',months:duration.months||0,
+            duration_manual:!!String(data.days??'').trim(),status:record?.status||'已批',remark:data.remark||'',
           });
         }
         await savePrefs({leaves:next});
@@ -1477,6 +1473,35 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       });
       editConfirmedSheet();
       await load();
+    }, form=>{
+      const {duration_unit:unit,start_date:start,end_date:end,start_time:from,end_time:to,day_part:part,days:manual}=form.elements;
+      let inheritedAmount=manual.value!=='';
+      const preview=document.createElement('output');
+      preview.setAttribute('aria-live','polite');
+      manual.after(preview);
+      const toggleField=(field,visible)=>{
+        field.disabled=!visible;
+        field.closest('label').style.display=visible?'':'none';
+      };
+      const updatePreview=()=>{
+        toggleField(from,unit.value==='hour');
+        toggleField(to,unit.value==='hour');
+        toggleField(part,unit.value==='day'&&!!start.value&&start.value===end.value);
+        try{
+          const inputs=Object.fromEntries(new FormData(form));
+          const automatic=calculateLeaveDuration({...inputs,days:''});
+          preview.textContent='自动计算：'+formatLeaveDuration(automatic)+(unit.value==='month'?'（按30天折算）':'');
+        }catch(error){preview.textContent=error.message;}
+      };
+      unit.addEventListener('change',()=>{
+        manual.value='';inheritedAmount=false;updatePreview();
+      });
+      [start,end,from,to,part].forEach(field=>field.addEventListener('input',()=>{
+        if(inheritedAmount){manual.value='';inheritedAmount=false;}
+        updatePreview();
+      }));
+      manual.addEventListener('input',()=>{inheritedAmount=false;});
+      updatePreview();
     });
   };
   const handleClassStatus = async teacher => {
