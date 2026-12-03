@@ -2248,7 +2248,8 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       : isTabEditing
         ? '<button type="button" class="aprd-op" data-'+tab+'-cancel>取消</button><button type="button" class="primary aprd-edit-main" data-'+tab+'-confirm>✓ 完成编辑</button>'
         : '<button type="button" class="primary aprd-edit-main" data-'+tab+'-edit-toggle'+(locked?' disabled':'')+'>✎ 编辑</button>';
-    const timeRowHtml = isRoster ? '' : '<div class="aprd-time-row">'
+    const showTimeRow = !isRoster && (tab!=='summary' || byMonth || byYear);
+    const timeRowHtml = showTimeRow ? '<div class="aprd-time-row">'
       +(byMonth?'<label>月份 <input type="month" id="aprd-summary-month" value="'+summaryMonth+'"></label>'
       :byYear?'<label>年份 <input type="number" id="aprd-view-year" min="2000" max="2199" step="1" value="'+viewYear+'"></label>'
       :'<label>日期 <input type="date" id="aprd-date" value="'+date+'"></label>'
@@ -2257,7 +2258,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       +'<input class="aprd-hhmm" type="text" id="aprd-start" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="08:00" title="24 小时制，如 08:00" value="'+periodRange[0]+'">'
       +'<span class="aprd-time-sep">—</span>'
       +'<input class="aprd-hhmm" type="text" id="aprd-end" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="18:35" title="24 小时制，如 18:35" value="'+periodRange[1]+'">'
-      +'</span></label>')+'</div>';
+      +'</span></label>')+'</div>' : '';
     const workHint = canWrite
       ? '<span class="aprd-work-hint is-edit">编辑模式已开启，完成后可点击「完成编辑」'+(isRoster?'':'或「确认生成」')+'</span>'
       : rangeView

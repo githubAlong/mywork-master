@@ -154,6 +154,10 @@ test('六张表默认只读：操作全在上方卡片，导入导出常亮，�
     const html=root.innerHTML;
     const controls=html.slice(html.indexOf('aprd-controls'),html.indexOf('aprd-panel'));
     const panel=html.slice(html.indexOf('aprd-panel'));
+    const showsDayFilters=type!=='roster' && type!=='summary';
+    assert.equal(controls.includes('class="aprd-time-row"'),showsDayFilters,type);
+    for(const id of ['aprd-date','aprd-period','aprd-start','aprd-end'])
+      assert.equal(!!root.querySelector('#'+id),showsDayFilters,type+': '+id);
     assert.equal(root.querySelector('#aprd-table-type'),null,type+' 去掉表的类型下拉');
     for(const marker of ['aprd-ctrl-head','aprd-ctrl-filters','aprd-ctrl-work','data-reset-filters'])
       assert.ok(controls.includes(marker),`${type}: ${marker} 应在上方操作卡片`);
