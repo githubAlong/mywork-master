@@ -246,8 +246,10 @@ test('坐班表、上课表、教研表名单与列一模一样，花名册只�
   const rosterHeaders=headers();
   /* 用户 12-03 裁决：花名册在「在职状态」和「备注」之间增加「入职时间」和「手机号」。 */
   assert.deepEqual(rosterHeaders,['序号','归属部门','归属年级','姓名','学科','在职状态','入职时间','手机号','备注']);
+  assert.equal([...root.innerHTML.matchAll(/2025年9月1日/g)].length,2,'花名册只读态默认全部显示 2025年9月1日');
   await root.querySelector('[data-roster-edit-toggle]').click();
   assert.deepEqual(headers(),['序号','归属部门','归属年级','姓名','学科','在职状态','入职时间','手机号','备注','操作']);
+  assert.deepEqual(root.querySelectorAll('[data-roster-hire-date]').map(el=>el.value),['2025-09-01','2025-09-01']);
   await root.querySelector('[data-roster-edit-toggle]').click();
   assert.equal(root.querySelectorAll('[data-grid-person]').length,0);
   assert.equal(root.querySelectorAll('[data-person]').length,0);

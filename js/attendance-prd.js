@@ -37,6 +37,11 @@ const GRID_STATE_PRIORITY = ['class', 'sit', 'listen', 'research'];
 const GRID_STATE_OWNERS = { sit:['seat'], class:['seat','class'], listen:['seat','class'], research:['seat','research'] };
 const TYPE = { seat:'seat', class:'class', research:'research' };
 const SHEET_LABELS = { seat:'坐班表', class:'上课表', research:'教研表', leave:'请假表', summary:'汇总表' };
+const DEFAULT_HIRE_DATE = '2025-09-01';
+const formatHireDate = (value) => {
+  const m = String(value || '').trim().match(/^(\d{4})-0?(\d{1,2})-0?(\d{1,2})$/);
+  return m ? `${m[1]}年${Number(m[2])}月${Number(m[3])}日` : String(value || '');
+};
 const TODAY = () => new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Shanghai'});
 const rowData = (r) => r?.data && typeof r.data === 'object' ? r.data : {};
 const objectValue = (value) => {
@@ -229,6 +234,17 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       timetableCourses = Array.isArray(courses) ? courses : [];
       timetablePeriods = Array.isArray(periods) ? periods : [];
       prefs = objectValue(userSettings.attendanceWorkspace);
+      if (!prefs.hireDateReset20250901) {
+        const existingMeta = prefs.teacherMeta && typeof prefs.teacherMeta === 'object' ? prefs.teacherMeta : null;
+        const needsUpdate = existingMeta && Object.values(existingMeta).some(item =>
+          item && typeof item === 'object' && Object.prototype.hasOwnProperty.call(item, 'hireDate') && item.hireDate !== DEFAULT_HIRE_DATE);
+        if (needsUpdate) {
+          const teacherMeta = Object.fromEntries(Object.entries(existingMeta).map(([id, item]) => [
+            id, item && typeof item === 'object' ? { ...item, hireDate: DEFAULT_HIRE_DATE } : item,
+          ]));
+          await savePrefs({ teacherMeta, hireDateReset20250901: true });
+        }
+      }
       leaveRecords = Array.isArray(prefs.leaves) ? prefs.leaves : [];
       details = {};
       for (const type of ['seat','class','research']) {
@@ -437,11 +453,16 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
   const deptOf = t => prefs.teacherMeta?.[String(t.id)]?.department || t.department || orgDepartments.find(item=>item.grades?.some(entry=>entry.name===t.grade))?.name || '高中部';
   const visibleRoster = () => rosterScope().filter(matchesSheetFilter);
   const noteOf = (t) => prefs.teacherMeta?.[String(t.id)]?.remark || '';
-  const hireDateOf = (t) => prefs.teacherMeta?.[String(t.id)]?.hireDate || '';
+  const hireDateOf = (t) => {
+    const meta = prefs.teacherMeta?.[String(t.id)];
+    if (meta && Object.prototype.hasOwnProperty.call(meta, 'hireDate')) return meta.hireDate;
+    return DEFAULT_HIRE_DATE;
+  };
   const phoneOf = (t) => prefs.teacherMeta?.[String(t.id)]?.phone || '';
   const setTeacherMeta = async (t, patch) => {
     const teacherMeta = {...(prefs.teacherMeta || {}),[String(t.id)]:{...(prefs.teacherMeta?.[String(t.id)] || {}),...patch}};
-    await savePrefs({teacherMeta});
+    const extra = Object.prototype.hasOwnProperty.call(patch || {}, 'hireDate') ? { hireDateReset20250901: true } : {};
+    await savePrefs({teacherMeta, ...extra});
   };
 
   const draftKey = type => [grade,date,period,type].join('|');
@@ -764,7 +785,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
         +textField('姓名','name','输入教师姓名','required maxlength="20"')
         +textField('学科','subject','选择或输入学科','list="aprd-create-subjects" required')
         +'<label>在职状态<select name="status"><option value="">默认在职（已有教师保留状态）</option><option>在职</option><option>休假</option><option>离职</option><option>停用</option></select></label>'
-        +'<label>入职时间<input type="date" name="hireDate"></label>'
+        +'<label>入职时间<input type="date" name="hireDate" value="'+DEFAULT_HIRE_DATE+'"></label>'
         +textField('手机号','phone','输入手机号','maxlength="20"')
         +noteField+datalist('aprd-create-departments',deptNames)+datalist('aprd-create-grades',grades)
         +datalist('aprd-create-subjects',[...new Set([...teacherSubjects(),...ROSTER_SUBJECTS])]);
@@ -1848,7 +1869,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
           +'<td>'+statusCell+'</td>'
           +'<td>'+(canWrite
             ?'<input type="date" class="aprd-note-input aprd-hire-input" data-roster-hire-date="'+esc(teacher.id)+'" value="'+escAttr(hireDateOf(teacher))+'" aria-label="'+escAttr(teacher.name+' 入职时间')+'">'
-            :'<span class="aprd-remark">'+esc(hireDateOf(teacher)||'—')+'</span>')+'</td>'
+            :'<span class="aprd-remark">'+esc(formatHireDate(hireDateOf(teacher))||'—')+'</span>')+'</td>'
           +'<td>'+(canWrite
             ?'<input type="tel" class="aprd-note-input aprd-phone-input" data-roster-phone="'+esc(teacher.id)+'" value="'+escAttr(phoneOf(teacher))+'" placeholder="输入手机号" maxlength="20" aria-label="'+escAttr(teacher.name+' 手机号')+'">'
             :'<span class="aprd-remark">'+esc(phoneOf(teacher)||'—')+'</span>')+'</td>'
