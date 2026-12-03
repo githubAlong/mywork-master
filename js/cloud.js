@@ -562,32 +562,51 @@ export async function logout() {
   setTok(null);
 }
 
-/* token 一小时过期。快过期就先续一次，避免用户用到一半突然报 401 */
+/* token 一小时过期。快过期就先续一次，避免用户用到一半突然报 401。
+   并发请求共享同一次续期 Promise，避免 Supabase 单次 refresh_token 并发旋转把刚续好的会话误判失效；
+   网络偶发抖动自动重试一次，断网/5xx 不擦除本地凭证。 */
+let _refreshing = null;
 async function freshToken() {
   const c = cfg(); const t = tok();
   if (!c || !t) return null;
   if (t.expires_at && Date.now() < t.expires_at - 60000) return t.access_token;
   if (!t.refresh_token) { setTok(null); notifySignedOut(); return null; }
-  try {
-    const r = await fetch(c.url + '/auth/v1/token?grant_type=refresh_token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: c.anon },
-      body: JSON.stringify({ refresh_token: t.refresh_token }),
-    });
-    if (!r.ok) { setTok(null); notifySignedOut(); return null; }
-    const j = await r.json();
-    setTok({
-      access_token: j.access_token,
-      refresh_token: j.refresh_token || t.refresh_token,
-      expires_at: Date.now() + (j.expires_in || 3600) * 1000,
-      email: j.user?.email || t.email,
-      phone: j.user?.phone || t.phone,
-      uid: j.user?.id || t.uid,
-    });
-    return j.access_token;
-  } catch {
-    return null;
-  }
+  if (_refreshing) return _refreshing;
+  const startRefreshToken = t.refresh_token;
+  _refreshing = (async () => {
+    try {
+      const r = await loginFetch(c.url + '/auth/v1/token?grant_type=refresh_token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: c.anon },
+        body: JSON.stringify({ refresh_token: startRefreshToken }),
+      });
+      if (!r.ok) {
+        if (r.status === 400 || r.status === 401 || r.status === 403) {
+          const latest = tok();
+          if (!latest || latest.refresh_token === startRefreshToken) {
+            setTok(null);
+            notifySignedOut();
+          }
+        }
+        return null;
+      }
+      const j = await r.json();
+      setTok({
+        access_token: j.access_token,
+        refresh_token: j.refresh_token || startRefreshToken,
+        expires_at: Date.now() + (j.expires_in || 3600) * 1000,
+        email: j.user?.email || t.email,
+        phone: j.user?.phone || t.phone,
+        uid: j.user?.id || t.uid,
+      });
+      return j.access_token;
+    } catch {
+      return null;
+    } finally {
+      _refreshing = null;
+    }
+  })();
+  return _refreshing;
 }
 
 /* ---------------- 通用请求 ---------------- */
@@ -596,7 +615,12 @@ async function rest(path, opts = {}) {
   const c = cfg();
   if (!c) throw new Error('还没配置 Supabase 地址');
   const at = await freshToken();
-  if (!at) throw new Error('请先登录');
+  if (!at) {
+    if (tok()?.refresh_token) {
+      throw Object.assign(new Error('云端暂时连接不上，请检查网络后重试'), { status: 503, code: 'CLOUD_UNREACHABLE' });
+    }
+    throw Object.assign(new Error('登录已过期，请重新登录'), { status: 401, code: 'AUTH_EXPIRED' });
+  }
   if(opts.expectedAccountUid && session()?.uid!==opts.expectedAccountUid)throw Object.assign(new Error('账号已切换，已停止旧账号请求'),{code:'ACCOUNT_CHANGED'});
   const {expectedAccountUid: _expectedAccountUid,...requestOptions}=opts;
   const r = await fetch(c.url + '/rest/v1/' + path, {

@@ -258,8 +258,8 @@ test('坐班表、上课表、教研表名单与列一模一样，花名册只�
   const expectedHeaders={seat:unifiedHeaders,class:unifiedHeaders,research:unifiedHeaders};
   const allNames=['李老师','王老师'];
   const expectedNamesByType={seat:allNames,class:allNames,research:allNames};
-  /* 本表可编的格子：坐班表与教研表五类全开，上课表开上课/听课，备注每行一个 */
-  const expectedControls={seat:12,class:6,research:12};
+  /* 本表可编的格子：坐班表、上课表、教研表编辑模式下五类状态与请假时间全开，备注每行一个 */
+  const expectedControls={seat:12,class:12,research:12};
   for(const type of ['seat','class','research']) {
     await selectTable(root,type);
     const current=headers();
@@ -268,6 +268,7 @@ test('坐班表、上课表、教研表名单与列一模一样，花名册只�
     assert.deepEqual(names(),expectedNamesByType[type],type+' 的名单要和坐班表一样全');
     assert.doesNotMatch(root.innerHTML,/暂无记录，请在坐班表勾选后确认生成/,'子表不再因为没记录收成空表');
     assert.equal(root.querySelectorAll('[data-grid-person]').length,expectedControls[type]);
+    assert.equal(root.querySelectorAll('[data-leave-unit]').length,2,type+' 编辑模式下请假时间列直接可编辑');
     assert.equal(root.querySelectorAll('[data-delete-work-record]').length,2);
     /* 用户 11-12 裁决：去掉「保存本表」，改为点一下即自动保存 */
     assert.equal(root.querySelector('[data-grid-save]'),null);
@@ -416,11 +417,14 @@ test('真实操作链：草稿跨页签保留，自动保存仅写本表，重�
   assert.equal(saved.class.rows.length,0);
   assert.equal(saved.research.rows.length,0);
   await selectTable(root,'class');
-  /* 只勾坐班不会给上课表生成记录：名单和坐班表一样全，但本表这些格子仍是空白。 */
+  /* 只勾坐班不会给上课表生成记录：名单和坐班表一样全，编辑模式下全列开放但未确认前本表格子仍是空白。 */
   assert.equal(saved.class.rows.length,0,'只勾坐班不该写出上课记录');
-  assert.equal(control(root,'sit'),undefined,'坐班格在上课表只读回显，不给写入入口');
+  assert.match(control(root,'sit').attributes['aria-label'],/坐班：未登记/);
   assert.match(control(root,'class').attributes['aria-label'],/上课：未登记/);
   assert.match(control(root,'listen').attributes['aria-label'],/听课：未登记/);
+  assert.match(control(root,'research').attributes['aria-label'],/教研：未登记/);
+  assert.equal(control(root,'leave').tag,'select');
+  assert.ok(root.querySelector('[data-leave-unit="1"]'),'上课表编辑模式下请假时间可直接编辑');
   await selectTable(root,'roster');
   /* 花名册只保留名单与操作，不再展示任何考勤状态格 */
   assert.equal(root.querySelectorAll('[data-grid-person]').length,0);

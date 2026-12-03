@@ -5387,6 +5387,9 @@ export async function handle(method, path, query = {}, body = undefined, opts = 
          真实云端数据仍由迁移完成后自动接管。权限、网络和其他云端错误继续明确提示。 */
       // A cloud-only table must never be looked up in the local database after
       // an RPC failure: that masks the real error as "table does not exist".
+      if (e?.status === 401 || e?.code === 'AUTH_EXPIRED') {
+        return { ok: false, error: e.message || '登录已过期，请重新登录', code: 401, cloud: true };
+      }
       if (method === 'POST' && /^\/attendance\/[^/]+\/rows$/.test(clean)) {
         const message = String(e.message || e);
         const missingRpc = /wb_save_attendance_rows/i.test(message)

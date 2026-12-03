@@ -95,6 +95,19 @@ if (/[#&]k=/.test(location.hash || '')) {
 
 await loadAuthConfig();
 const cloudAuth = await import('./cloud.js');
+
+window.addEventListener('wb:signout', async () => {
+  try { await cloudAuth.logout(); } catch (e) { console.warn('[auth] 云端退出失败', e); }
+  try { await api.post('/auth/logout', null, { silent: true }); } catch (e) { console.warn('[auth] 本地退出标记失败', e); }
+  window.dispatchEvent(new Event('wb:auth-changed'));
+  setActiveAccount('');
+  state.user = null;
+  if (window.__wbBooted) {
+    location.hash = '#/home';
+    await renderCurrentRoute();
+  }
+});
+
 let cloudSession = cloudAuth.session();
 setActiveAccount(cloudSession?.uid || '');
 
@@ -102,14 +115,22 @@ let accountSyncReady = !cloudSession?.uid;
 if (cloudSession?.uid) {
   try {
     accountSyncReady = await initializeAccountSync();
-    if (!accountSyncReady) throw new Error('云端账户数据尚未完成初始化');
+    if (!accountSyncReady && cloudAuth.session()?.uid) throw new Error('云端账户数据尚未完成初始化');
   } catch (e) {
-    /* 云端临时超时不应阻止本地工作台打开。
-       cloudsync 在初始化成功前会拒绝所有上传，避免把本机旧快照覆盖到云端。 */
-    accountSyncReady = false;
-    console.error('[sync] 账户数据初始化失败，进入本地只读保护模式', e);
-    toast('云端暂时连接不上：' + (e.message || e) + '。工作台将先使用本机缓存；本地修改会留在本机，云端连接恢复前不会上传。请稍后刷新重试。', 'warn', 12000);
+    /* 若续期时发现云端凭证已失效，cloud.js 已清空会话，后面直接走未登录页即可。 */
+    if (!cloudAuth.session()?.uid || e?.status === 401 || e?.code === 'AUTH_EXPIRED') {
+      accountSyncReady = false;
+      toast('登录状态已过期，请重新登录', 'warn', 5000);
+    } else {
+      /* 云端临时超时不应阻止本地工作台打开。
+         cloudsync 在初始化成功前会拒绝所有上传，避免把本机旧快照覆盖到云端。 */
+      accountSyncReady = false;
+      console.error('[sync] 账户数据初始化失败，进入本地只读保护模式', e);
+      toast('云端暂时连接不上：' + (e.message || e) + '。工作台将先使用本机缓存；本地修改会留在本机，云端连接恢复前不会上传。请稍后刷新重试。', 'warn', 12000);
+    }
   }
+  cloudSession = cloudAuth.session();
+  setActiveAccount(cloudSession?.uid || '');
 }
 if (cloudSession?.uid) {
   try {
@@ -156,16 +177,6 @@ window.addEventListener('storage', (event) => {
   if (event.key !== cloudAuth.SESSION_STORAGE_KEY) return;
   const nextUid = cloudAuth.session()?.uid || '';
   if (nextUid !== activeAccountId()) location.reload();
-});
-
-window.addEventListener('wb:signout', async () => {
-  try { await cloudAuth.logout(); } catch (e) { console.warn('[auth] 云端退出失败', e); }
-  try { await api.post('/auth/logout', null, { silent: true }); } catch (e) { console.warn('[auth] 本地退出标记失败', e); }
-  window.dispatchEvent(new Event('wb:auth-changed'));
-  setActiveAccount('');
-  state.user = null;
-  location.hash = '#/home';
-  await renderCurrentRoute();
 });
 
 /* 【首屏兜底：模块加载失败也必须给出能点的界面】
