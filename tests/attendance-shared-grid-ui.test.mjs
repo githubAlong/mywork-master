@@ -222,10 +222,10 @@ test('坐班表、上课表、教研表名单与列一模一样，花名册只�
   assert.equal(root.querySelector('#aprd-table-type'),null);
   assert.equal(root.querySelector('#aprd-view-period'),null);
   const rosterHeaders=headers();
-  /* 用户 12-01 裁决：花名册默认只读查看，去掉两个筛选块，点击「编辑花名册」后才展示操作列和开放编辑。 */
-  assert.deepEqual(rosterHeaders,['序号','归属部门','归属年级','姓名','学科','在职状态','备注']);
+  /* 用户 12-03 裁决：花名册在「在职状态」和「备注」之间增加「入职时间」和「手机号」。 */
+  assert.deepEqual(rosterHeaders,['序号','归属部门','归属年级','姓名','学科','在职状态','入职时间','手机号','备注']);
   await root.querySelector('[data-roster-edit-toggle]').click();
-  assert.deepEqual(headers(),['序号','归属部门','归属年级','姓名','学科','在职状态','备注','操作']);
+  assert.deepEqual(headers(),['序号','归属部门','归属年级','姓名','学科','在职状态','入职时间','手机号','备注','操作']);
   await root.querySelector('[data-roster-edit-toggle]').click();
   assert.equal(root.querySelectorAll('[data-grid-person]').length,0);
   assert.equal(root.querySelectorAll('[data-person]').length,0);
