@@ -677,12 +677,106 @@
 .aprd-unified .aprd-filter input[type=date] {width:136px}
 .aprd-unified .aprd-filter input[type=time] {width:87px}
 .aprd-unified .aprd-filter-actions button {height:37px}
-/* 坐班/上课/教研/请假/汇总表（用户 12-02）：筛选行和状态行挪进上方操作卡片，与部门/年级行用同一种分隔线 */
+/* 坐班/上课/教研/请假/汇总/花名册（用户 12-03）：统一顶部三段操作卡片与表格右上角周期切换 */
+.aprd-unified .aprd-controls {padding:0;overflow:visible}
+.aprd-unified .aprd-ctrl-head {
+  display:flex;align-items:center;flex-wrap:wrap;gap:10px 12px;
+  padding:15px 18px 13px;
+}
+.aprd-unified .aprd-ctrl-title {font-size:17px;font-weight:700;color:#172744;line-height:1.2}
+.aprd-unified .aprd-mode-badge {
+  display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 10px;
+  border-radius:999px;font-size:12px;background:#f1f4f9;color:#60738d;white-space:nowrap;
+}
+.aprd-unified .aprd-mode-badge.is-edit {background:#eaf2ff;color:#165dff;font-weight:600}
+.aprd-unified .aprd-mode-badge.is-range {background:#f0f4ff;color:#3b5bdb}
+.aprd-unified .aprd-ctrl-meta {font-size:12px;color:#7a899e;display:inline-flex;align-items:center;gap:6px}
+.aprd-unified .aprd-ctrl-meta .aprd-filter-count {margin-left:0}
+.aprd-unified .aprd-top-actions button,
+.aprd-unified .aprd-top-actions .aprd-export-toggle {
+  height:34px;padding:0 13px;border:1px solid #dce5f1;border-radius:8px;
+  background:#fff;color:#354965;font-size:12px;cursor:pointer;white-space:nowrap;
+  display:inline-flex;align-items:center;gap:5px;transition:all .15s;
+}
+.aprd-unified .aprd-top-actions button.aprd-always-on {
+  border-color:#b9d2ff;background:#f4f8ff;color:#165dff;font-weight:500;
+}
+.aprd-unified .aprd-top-actions button.aprd-always-on:hover {background:#eaf2ff;border-color:#165dff}
+.aprd-unified .aprd-top-actions button.primary,
+.aprd-unified .aprd-top-actions button.aprd-edit-main {
+  background:#165dff;border-color:#165dff;color:#fff;font-weight:600;
+}
+.aprd-unified .aprd-top-actions button.primary:hover:not(:disabled) {background:#0e4fe0;border-color:#0e4fe0;color:#fff}
+.aprd-unified .aprd-ctrl-filters {
+  padding:12px 18px;border-top:1px solid #e8eef6;
+  display:flex;flex-direction:column;gap:10px;
+}
+.aprd-unified .aprd-filter-row,
+.aprd-unified .aprd-time-row {
+  display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;
+}
+.aprd-unified .aprd-ctrl-filters label {
+  display:inline-flex;align-items:center;gap:7px;font-size:12px;color:#60738d;white-space:nowrap;
+}
+.aprd-unified .aprd-ctrl-filters select,
+.aprd-unified .aprd-ctrl-filters input {
+  height:34px;border:1px solid #dce5f1;border-radius:8px;padding:0 10px;
+  background:#fff;color:#22334c;font-size:12px;
+}
+.aprd-unified .aprd-ctrl-filters select {min-width:108px}
+.aprd-unified .aprd-ctrl-filters input[type=date] {width:132px}
+.aprd-unified .aprd-ctrl-filters .aprd-hhmm {width:68px;padding:0 6px;text-align:center;font-variant-numeric:tabular-nums}
+.aprd-unified .aprd-search-box {position:relative;display:inline-flex;align-items:center}
+.aprd-unified .aprd-search-icon {
+  position:absolute;left:11px;top:50%;transform:translateY(-50%);
+  width:14px;height:14px;color:#9aa8bb;pointer-events:none;
+}
+.aprd-unified .aprd-search-box input[type=search] {
+  width:min(230px,42vw);min-width:160px;height:34px;padding:0 10px 0 32px;
+}
+.aprd-unified .aprd-reset-link {
+  margin-left:auto;border:0;background:transparent;color:#60738d;font-size:12px;
+  cursor:pointer;padding:4px 6px;border-radius:6px;white-space:nowrap;
+}
+.aprd-unified .aprd-reset-link:hover {color:#165dff;background:#f4f8ff}
+.aprd-unified .aprd-ctrl-work {
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;
+  padding:11px 18px;border-top:1px solid #e8eef6;border-radius:0 0 12px 12px;
+  background:#fafbfd;
+}
+.aprd-unified .aprd-ctrl-work.is-editing {background:#fff}
+.aprd-unified .aprd-work-left {display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.aprd-unified .aprd-work-right {margin-left:auto;display:flex;align-items:center;gap:8px}
+.aprd-unified .aprd-ctrl-work button {
+  height:34px;padding:0 14px;border:1px solid #dce5f1;border-radius:8px;
+  background:#fff;color:#354965;font-size:12px;cursor:pointer;
+  display:inline-flex;align-items:center;gap:5px;white-space:nowrap;transition:all .15s;
+}
+.aprd-unified .aprd-ctrl-work button:hover:not(:disabled) {border-color:#b9d2ff;color:#165dff;background:#f7faff}
+.aprd-unified .aprd-ctrl-work button.primary {background:#165dff;border-color:#165dff;color:#fff;font-weight:600}
+.aprd-unified .aprd-ctrl-work button.primary:hover:not(:disabled) {background:#0e4fe0}
+.aprd-unified .aprd-ctrl-work button:disabled,
+.aprd-unified .aprd-top-actions button:disabled {opacity:.45;cursor:not-allowed}
+.aprd-unified .aprd-work-hint {font-size:12px;color:#9aa8bb;margin-left:4px}
+.aprd-unified .aprd-work-hint.is-edit {color:#165dff}
+.aprd-unified .aprd-panel-head {
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
+  gap:10px 14px;margin-bottom:14px;
+}
+.aprd-unified .aprd-panel-head #aprd-table-title {margin:0;text-align:left;font-size:15px;font-weight:700;color:#172744}
+.aprd-unified .aprd-period-seg {
+  display:inline-flex;border:1px solid #dce5f1;border-radius:8px;overflow:hidden;
+  height:32px;background:#fff;margin-left:auto;
+}
+.aprd-unified .aprd-period-seg button {
+  border:0;border-radius:0;padding:0 13px;font-size:12px;color:#60738d;
+  background:#fff;cursor:pointer;transition:all .15s;white-space:nowrap;
+}
+.aprd-unified .aprd-period-seg button + button {border-left:1px solid #dce5f1}
+.aprd-unified .aprd-period-seg button:hover:not(.on) {color:#165dff;background:#f7faff}
+.aprd-unified .aprd-period-seg button.on {background:#165dff;color:#fff;font-weight:600}
 .aprd-unified .aprd-controls .aprd-filter {margin:14px 0 0;padding:14px 0 0;border-bottom:0;border-top:1px solid #e1e8f3}
 .aprd-unified .aprd-controls .aprd-toolbar {margin:12px 0 0}
-.aprd-unified .aprd-filter-actions button:disabled,
-.aprd-unified .aprd-top-actions button:disabled,
-.aprd-unified .aprd-topbar > button:disabled {opacity:.5;cursor:not-allowed}
 .aprd-unified .aprd-roster-panel .aprd-table-wrap {max-height:none;border:0;border-radius:0}
 .aprd-unified .aprd-roster-panel table {min-width:710px}
 .aprd-unified .aprd-roster-panel .aprd-table-wrap th {background:#fff;color:#60738d;font-weight:500}

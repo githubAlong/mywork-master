@@ -133,61 +133,64 @@ async function setup(options={}) {
   await render(root,{grade});
   return {root,saved,calls,exportedGrids,toasts,patchCalls,gets,reopen:()=>render(root,{grade})};
 }
-/* 坐班表、上课表、教研表、请假表现在默认只读，要先点「编辑」开关才开放写入（用户 12-02 裁决）。
+/* 六张表现在默认只读，要先点「编辑」开关才开放写入（用户 12-03 裁决）。
    切走会自动退出编辑态，所以每次切回都补一次，测试才能验到真实可写交互。 */
 const selectTable=async(root,type,{edit=true}={})=>{
-  const sel=root.querySelector('#aprd-table-type');
-  if(sel)await sel.change(type);
-  else await root.querySelector(`[data-tab="${type}"]`).click();
-  if(['seat','class','research','leave'].includes(type)&&edit){
+  await root.querySelector(`[data-tab="${type}"]`).click();
+  if(['seat','class','research','leave','summary'].includes(type)&&edit){
     const toggle=root.querySelector(`[data-${type}-edit-toggle]`);
-    if(toggle&&!new RegExp(`data-${type}-edit-toggle[^>]*>编辑中<`).test(root.innerHTML))await toggle.click();
+    if(toggle)await toggle.click();
   }
 };
+const switchPeriod=(root,p)=>root.querySelector(`[data-view-period="${p}"]`).click();
 const control=(root,key,id='1')=>root.querySelectorAll('[data-grid-person]').find(element=>element.dataset.gridPerson===id&&element.dataset.gridKey===key);
 
-test('坐班表、上课表、教研表、请假表默认只读：操作全在上方卡片，下面只有表，点编辑才开放操作',async()=>{
+test('六张表默认只读：操作全在上方卡片，导入导出常亮，按日月年在表格右上角，点编辑才开放操作',async()=>{
   const {root}=await setup({settings:{attendanceWorkspace:{leaves:[
     {id:1,name:'李老师',subject:'语文',grade:'高一',type:'病假',start_date:'2000-01-01',end_date:'2999-12-31',days:1,hours:0,duration_unit:'day',remark:'感冒'},
   ]}}});
-  for(const type of ['seat','class','research','leave']){
+  for(const type of ['roster','seat','class','research','leave','summary']){
     await selectTable(root,type,{edit:false});
     const html=root.innerHTML;
     const controls=html.slice(html.indexOf('aprd-controls'),html.indexOf('aprd-panel'));
     const panel=html.slice(html.indexOf('aprd-panel'));
-    /* 用户 12-02：筛选、确认生成、重置、状态行都在上方卡片，面板里不再有 */
-    for(const marker of ['aprd-filter','data-generate','data-reset-filters','aprd-toolbar',`data-${type}-edit-toggle`])
+    assert.equal(root.querySelector('#aprd-table-type'),null,type+' 去掉表的类型下拉');
+    for(const marker of ['aprd-ctrl-head','aprd-ctrl-filters','aprd-ctrl-work','data-reset-filters'])
       assert.ok(controls.includes(marker),`${type}: ${marker} 应在上方操作卡片`);
-    for(const marker of ['class="aprd-filter"','data-generate','data-reset-filters','class="aprd-toolbar"'])
-      assert.ok(!panel.includes(marker),`${type}: ${marker} 不应留在表格面板`);
-    /* 只读：无操作列、无可写控件、生成和语音禁用 */
+    /* 导入与导出常亮显示 */
+    assert.ok(root.querySelector('[data-roster-export-toggle]'),type+' 导出按钮常亮');
+    if(type==='summary')assert.ok(root.querySelector('[data-summary-import]'),'汇总表导入常亮');
+    else if(type!=='leave')assert.ok(root.querySelector('[data-roster-import]'),type+' 导入按钮常亮');
+    /* 按日/按月/按年放在表格右上角 */
+    if(type!=='roster'){
+      for(const p of ['day','month','year'])
+        assert.ok(panel.includes(`data-view-period="${p}"`),`${type}: 表格右上角应有 ${p}`);
+      assert.match(html,/data-generate[^>]*disabled/,type+' 只读时确认生成禁用');
+      assert.match(html,/data-workspace-voice[^>]*disabled/,type+' 只读时语音速记禁用');
+    }
+    /* 只读：无操作列、无可写控件 */
     assert.doesNotMatch(panel,/<th>操作<\/th>/,type+' 只读时无操作列');
     assert.equal(root.querySelectorAll('[data-grid-person]').length,0,type+' 只读时无格子控件');
     assert.equal(root.querySelectorAll('[data-edit-work-record]').length,0);
     assert.equal(root.querySelectorAll('[data-edit-leave]').length,0);
     assert.equal(root.querySelectorAll('[data-leave-note]').length,0);
-    assert.equal(root.querySelector('[data-roster-import]'),null);
-    assert.equal(root.querySelector(type==='leave'?'[data-add-leave]':'[data-add-record]'),null);
-    assert.match(html,/data-generate[^>]*disabled/,type+' 只读时确认生成禁用');
-    assert.match(html,/data-workspace-voice[^>]*disabled/,type+' 只读时语音速记禁用');
-    await root.querySelector(`[data-${type}-edit-toggle]`).click();
+    const addSel=type==='roster'?'data-add':type==='leave'?'data-add-leave':type==='summary'?'data-add-summary':'data-add-record';
+    assert.match(html,new RegExp(addSel+'[^>]*disabled'),type+' 只读时新增按钮禁用');
+    /* 点编辑后全部开放 */
+    const toggleSel=type==='roster'?'[data-roster-edit-toggle]':`[data-${type}-edit-toggle]`;
+    await root.querySelector(toggleSel).click();
     const editing=root.innerHTML;
     assert.match(editing,/<th>操作<\/th>/,type+' 编辑时出现操作列');
-    if(type==='leave'){
-      assert.ok(root.querySelector('[data-add-leave]'));
-      assert.ok(root.querySelector('[data-edit-leave="1"]'));
-      assert.ok(root.querySelector('[data-leave-note="1"]'));
-    }else{
-      assert.ok(root.querySelectorAll('[data-grid-person]').length>0);
-      assert.ok(root.querySelector('[data-roster-import]'));
-      assert.ok(root.querySelector('[data-add-record]'));
+    assert.doesNotMatch(editing,new RegExp(addSel+'[^>]*disabled'),type+' 编辑时新增按钮可用');
+    if(type!=='roster'){
+      assert.doesNotMatch(editing,/data-generate[^>]*disabled/);
+      assert.doesNotMatch(editing,/data-workspace-voice[^>]*disabled/);
     }
-    assert.doesNotMatch(editing,/data-generate[^>]*disabled/);
-    assert.doesNotMatch(editing,/data-workspace-voice[^>]*disabled/);
+    if(type==='roster')await root.querySelector('[data-roster-edit-toggle]').click();
   }
 });
 
-test('汇总表筛选、确认生成、重置和工具栏都在上方卡片，面板只留统计与表格',async()=>{
+test('汇总表按月快照和按年累计：周期切换在表格右上角，操作区留在上方',async()=>{
   const {root}=await setup();
   await selectTable(root,'summary');
   const split=()=>{
@@ -195,27 +198,21 @@ test('汇总表筛选、确认生成、重置和工具栏都在上方卡片，�
     return {controls:html.slice(html.indexOf('aprd-controls'),at),panel:html.slice(at)};
   };
   let {controls,panel}=split();
-  for(const marker of ['aprd-filter','data-generate','data-reset-filters','aprd-toolbar','data-edit-sheet','data-add-summary'])
-    assert.ok(controls.includes(marker),'汇总表 '+marker+' 应在上方操作卡片');
-  for(const marker of ['class="aprd-filter"','data-generate','data-reset-filters','class="aprd-toolbar"'])
-    assert.ok(!panel.includes(marker),'汇总表 '+marker+' 不应留在表格面板');
   assert.ok(panel.includes('class="aprd-kpis'),'面板保留统计条');
   assert.ok(panel.includes('<table>'),'面板保留表格');
-  assert.doesNotMatch(controls,/data-generate[^>]*disabled/,'按日汇总的确认生成可用');
+  assert.doesNotMatch(controls,/data-generate[^>]*disabled/,'编辑态按日汇总的确认生成可用');
 
-  /* 按月是可编辑快照，工具栏同样要留在上方；加载完再断言。 */
-  await root.querySelector('#aprd-view-period').change('month');
+  await switchPeriod(root,'month');
   for(let i=0;i<20&&!/<div class="aprd-kpis/.test(root.innerHTML);i+=1) await new Promise(r=>setImmediate(r));
   ({controls,panel}=split());
   assert.ok(controls.includes('id="aprd-summary-month"'),'按月快照的月份筛选在上方');
-  assert.ok(controls.includes('aprd-toolbar')&&!panel.includes('class="aprd-toolbar"'),'按月快照工具栏在上方');
+  assert.ok(panel.includes('data-view-period="month"'),'按月按钮在表格右上角');
 
-  /* 按年是只读累计，工具栏也跟着上移。 */
-  await root.querySelector('#aprd-view-period').change('year');
+  await switchPeriod(root,'year');
   for(let i=0;i<20&&!/<div class="aprd-kpis/.test(root.innerHTML);i+=1) await new Promise(r=>setImmediate(r));
   ({controls,panel}=split());
-  assert.ok(controls.includes('按年查看'),'按年累计区间在上方工具栏');
-  assert.ok(!panel.includes('class="aprd-toolbar"'),'按年累计面板内不再有工具栏');
+  assert.ok(controls.includes('id="aprd-view-year"'),'按年年份筛选在上方');
+  assert.ok(panel.includes('累计汇总'),'按年累计标题在面板内');
 });
 
 test('坐班表、上课表、教研表名单与列一模一样，花名册只维护名单',async()=>{
@@ -266,27 +263,25 @@ test('切页签不再重拉接口：按日视图只重绘，月/年累计才现�
   /* 用户 11-22 反馈「切换表格之后要好久才生效」：按日视图的数据早就在内存里，
      以前每次点页签都 await load() 把 6 个接口重跑一遍。 */
   assert.equal(gets.length,before,'按日切页签一个接口都不该再打');
-  await root.querySelector('#aprd-view-period').change('month');
+  await switchPeriod(root,'month');
   assert.ok(gets.length>before,'按月/按年是累计快照，仍要现拉');
 });
 
-test('花名册默认只读并移除筛选栏，其余五张表共用搜索、语音速记、新建和筛选区',async()=>{
+test('六张表共用统一顶部操作卡片：搜索、部门年级学科筛选、语音速记、新增和确认生成',async()=>{
   const {root}=await setup();
   const addSelector={seat:'data-add-record',class:'data-add-record',
     research:'data-add-record',leave:'data-add-leave',summary:'data-add-summary'};
   assert.ok(root.querySelector('[data-roster-edit-toggle]'),'花名册有编辑开关');
-  assert.equal(root.querySelector('#aprd-department'),null,'花名册去掉部门/年级/表的类型筛选行');
-  assert.equal(root.querySelector('#aprd-view-period'),null,'花名册去掉查看/时间/节次/时段/学科筛选行');
+  assert.ok(root.querySelector('#aprd-department'),'花名册有部门筛选');
+  assert.equal(root.querySelector('[data-view-period="day"]'),null,'花名册无按日月年切换');
   for(const type of ['seat','class','research','leave','summary']) {
     await selectTable(root,type);
     const html=root.innerHTML;
-    const markers=['id="aprd-search"','data-workspace-voice',addSelector[type],'id="aprd-table-type"','id="aprd-subject"','data-generate'];
-    if(type==='summary')assert.match(html,/data-edit-sheet/);
+    const markers=['id="aprd-search"','id="aprd-subject"',addSelector[type],'data-workspace-voice','data-generate'];
     const positions=markers.map(marker=>html.indexOf(marker));
-    assert.ok(positions.every((pos,index)=>pos>=0&&(!index||pos>positions[index-1])),type+' 表的工具栏和筛选顺序');
-    if(['seat','class','research','leave'].includes(type)){
-      assert.doesNotMatch(html,/data-edit-sheet/,type+' 表不应再有「编辑」按钮');
-    }
+    assert.ok(positions.every((pos,index)=>pos>=0&&(!index||pos>positions[index-1])),type+' 表的筛选和操作顺序');
+    assert.doesNotMatch(html,/data-edit-sheet/,type+' 表统一走顶部编辑按钮');
+    assert.doesNotMatch(html,/id="aprd-table-type"/,type+' 表已去掉表的类型下拉');
     assert.doesNotMatch(html,/data-subject-manager/,'学科管理按钮已去掉');
     assert.doesNotMatch(html.slice(html.indexOf('data-workspace-voice'),html.indexOf('</button>',html.indexOf('data-workspace-voice'))),/语音登记/,'按钮统一叫「语音速记」');
   }
@@ -294,9 +289,9 @@ test('花名册默认只读并移除筛选栏，其余五张表共用搜索、�
 
 test('花名册的添加教师入口在编辑模式下启用，打开默认选择教师的弹窗',async()=>{
   const {root}=await setup();
-  assert.match(root.innerHTML,/<button[^>]*data-add disabled>＋ 添加教师<\/button>/);
+  assert.match(root.innerHTML,/<button[^>]*data-add disabled>＋ 新增教师<\/button>/);
   await root.querySelector('[data-roster-edit-toggle]').click();
-  assert.match(root.innerHTML,/<button[^>]*data-add>＋ 添加教师<\/button>/);
+  assert.match(root.innerHTML,/<button[^>]*data-add>＋ 新增教师<\/button>/);
   assert.doesNotMatch(root.innerHTML,/aprd-roster-add-form/);
   assert.match(source,/selectKind\(tab==='roster'\?'teacher':'department'\)/);
   assert.match(source,/dialog\.showModal\(\)/);
@@ -319,19 +314,18 @@ test('按月按年查看：每人一行累计，写操作整排锁住只能回�
   const {root}=await setup();
   await selectTable(root,'seat',{edit:false});
   for(const period of ['month','year']) {
-    await root.querySelector('#aprd-view-period').change(period);
+    await switchPeriod(root,period);
     const html=root.innerHTML;
     assert.match(html,/累计教师/,'切到按'+period+'要有累计统计条');
     assert.match(html,/只读回看/,'按'+period+'要标出只读');
-    assert.doesNotMatch(html,/data-add-record/,'按'+period+'时新增入口要收起，不能写历史');
-    for(const selector of ['data-generate','data-workspace-voice'])
+    for(const selector of ['data-add-record','data-generate','data-workspace-voice'])
       assert.match(html,new RegExp(selector+'[^>]*disabled'),'按'+period+'时 '+selector+' 必须禁用');
     assert.doesNotMatch(html,/data-edit-sheet/,'按'+period+'时坐班表不应再有「编辑」按钮');
     /* 只读列不再吐出可点的格子，避免在累计视图里改历史 */
     assert.equal(root.querySelectorAll('[data-grid-person]').length,0);
-    assert.match(html,/<label>查看 <select id="aprd-view-period">/,'查看周期在筛选行里，六张表共用');
+    assert.ok(root.querySelector('[data-view-period="day"]'),'表格右上角保留按日/按月/按年切换');
   }
-  await root.querySelector('#aprd-view-period').change('day');
+  await switchPeriod(root,'day');
   assert.match(root.innerHTML,/data-workspace-voice/,'切回按日仍是当天录入视图');
   assert.doesNotMatch(root.innerHTML,/累计教师/);
 });
@@ -373,17 +367,17 @@ test('按月按年回看时收掉按日的批量入口，顶部换成累计区�
   await selectTable(root,'seat');
   assert.ok(root.querySelector('[data-roster-export-toggle]'),'按日仍要能批量导出');
   for(const period of ['month','year']) {
-    await root.querySelector('#aprd-view-period').change(period);
+    await switchPeriod(root,period);
     assert.equal(root.querySelector('[data-roster-export-toggle]'),null,'按'+period+'导的是当天那份，不能留这个入口');
     assert.equal(root.querySelector('[data-roster-import]'),null,'按'+period+'是只读回看，不给批量导入');
     assert.match(root.innerHTML,/累计区间/);
     assert.doesNotMatch(root.innerHTML,/当前批次/,'累计视图不该再显示某一天的批次条');
   }
-  await root.querySelector('#aprd-view-period').change('day');
+  await switchPeriod(root,'day');
   assert.ok(root.querySelector('[data-roster-export-toggle]'),'切回按日入口要回来');
   /* 汇总表的按月是「月度快照」，可编辑，不能当成只读累计；快照加载完批量导入要回来 */
   await selectTable(root,'summary');
-  await root.querySelector('#aprd-view-period').change('month');
+  await switchPeriod(root,'month');
   for(let i=0;i<20&&!/<div class="aprd-kpis/.test(root.innerHTML);i+=1) await new Promise(r=>setImmediate(r));
   assert.doesNotMatch(root.innerHTML,/只读回看|累计教师/,'按月汇总是可编快照，不是只读累计');
   assert.ok(root.querySelector('[data-summary-import]'),'按月汇总加载完成后批量导入要在');
@@ -418,14 +412,12 @@ test('确认坐班表后语音速记紧邻新增按钮，保留行操作并隐�
   assert.equal(saved.seat.confirm_state,'confirmed');
   const checkActions=()=>{
     assert.doesNotMatch(root.innerHTML,/已确认/);
-    /* 坐班表编辑开关插在语音速记和新增之间，这里验的是两者仍在同一个顶部工具栏、顺序不变。 */
-    assert.ok(root.innerHTML.indexOf('data-workspace-voice')>=0
-      && root.innerHTML.indexOf('data-add-record')>root.innerHTML.indexOf('data-workspace-voice'));
+    assert.ok(root.innerHTML.indexOf('data-add-record')>=0
+      && root.innerHTML.indexOf('data-workspace-voice')>root.innerHTML.indexOf('data-add-record'));
     for(const selector of ['[data-add-record]','[data-generate]',
       '[data-roster-import]','[data-roster-export-toggle]','[data-edit-work-record="1"]','[data-delete-work-record="1"]']){
       assert.ok(root.querySelector(selector),selector);
     }
-    /* 「编辑」按钮已去掉（用户 11-25）：确认后新增与行内编辑/删除直接可用 */
     assert.doesNotMatch(root.innerHTML,/data-edit-sheet/);
     assert.doesNotMatch(root.innerHTML,/<button[^>]*data-add-record[^>]*disabled/);
     assert.doesNotMatch(root.innerHTML,/<button[^>]*data-edit-work-record="1"[^>]*disabled/);
@@ -443,7 +435,7 @@ test('请假表在自己的工具栏确认，空结果也会保存',async()=>{
   const {root,toasts,calls,saved}=await setup();
   await selectTable(root,'leave');
   assert.match(root.innerHTML,/data-tab="leave" class="on">请假表</);
-  assert.ok(root.querySelector('[data-leave-edit-toggle]'));
+  assert.ok(root.querySelector('[data-leave-confirm]'));
   await root.querySelector('[data-generate]').click();
   assert.match(root.querySelector('[data-tab="leave"]').attributes.class,/on/,'生成后应切到请假页');
   assert.ok(toasts.some(item=>/请假表已确认生成/.test(item.message)),'要有生成成功提示');

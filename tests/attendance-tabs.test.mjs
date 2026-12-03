@@ -43,7 +43,7 @@ test('工作台的表类型下拉保留六种表和兼容路由', async () => {
     '花名册列不能改');
   assert.ok(!prd.includes('教师序号'), '花名册不应混入独立表的「教师序号」列');
   assert.ok(work.includes('grade: initialGrade, tab: initialTab'), '初始页签要传进工作台');
-  assert.match(prd, /id="aprd-table-type"/);
+  assert.doesNotMatch(prd, /id="aprd-table-type"/, '表的类型下拉已去掉，改由左侧二级菜单切换');
   assert.match(prd, /initialTab : 'roster'/, '默认打开花名册');
 });
 
