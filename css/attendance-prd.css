@@ -917,16 +917,17 @@
 .attendance-prd .aprd-import-v2 .aprd-imp-head h3 {margin:0;font-size:18px;font-weight:700;color:#172744}
 .attendance-prd .aprd-import-v2 .aprd-imp-head p {margin:5px 0 0;font-size:12px;color:#7a899e}
 .attendance-prd .aprd-import-v2 .aprd-imp-head-actions {display:flex;align-items:center;gap:8px;flex:none}
-.attendance-prd .aprd-import-v2 .aprd-imp-tpl {
-  height:34px;padding:0 13px;border:1px solid #c9dcff;border-radius:8px;
+.attendance-prd .aprd-import-v2 header .aprd-imp-tpl {
+  width:auto;height:34px;padding:0 13px;border:1px solid #c9dcff;border-radius:8px;
   background:#f4f8ff;color:#165dff;font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap;
+  display:inline-flex;align-items:center;gap:5px;flex:none;
 }
-.attendance-prd .aprd-import-v2 .aprd-imp-tpl:hover {background:#eaf2ff;border-color:#165dff}
-.attendance-prd .aprd-import-v2 .aprd-imp-x {
-  width:34px;height:34px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;
-  color:#64748b;font-size:18px;line-height:1;cursor:pointer;display:grid;place-items:center;
+.attendance-prd .aprd-import-v2 header .aprd-imp-tpl:hover {background:#eaf2ff;border-color:#165dff}
+.attendance-prd .aprd-import-v2 header .aprd-imp-x {
+  width:34px;height:34px;padding:0;border:1px solid #e2e8f0;border-radius:8px;background:#fff;
+  color:#64748b;font-size:18px;line-height:1;cursor:pointer;display:grid;place-items:center;flex:none;
 }
-.attendance-prd .aprd-import-v2 .aprd-imp-x:hover {background:#f8fafc;color:#172744}
+.attendance-prd .aprd-import-v2 header .aprd-imp-x:hover {background:#f8fafc;color:#172744}
 .attendance-prd .aprd-import-v2 .aprd-imp-target {
   display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;
   padding:11px 22px;background:#f8fafd;border-bottom:1px solid #edf1f6;
@@ -944,6 +945,7 @@
   display:flex;align-items:center;gap:10px;list-style:none;margin:0;padding:0;font-size:12px;color:#7a899e;
 }
 .attendance-prd .aprd-import-v2 .aprd-import-steps li {display:inline-flex;align-items:center;gap:7px;white-space:nowrap;background:transparent;border:0;padding:0}
+.attendance-prd .aprd-import-v2 .aprd-import-steps li::after {content:none;display:none}
 .attendance-prd .aprd-import-v2 .aprd-import-steps li.aprd-step-line {flex:1;height:1px;background:#e2e8f0;min-width:16px}
 .attendance-prd .aprd-import-v2 .aprd-import-steps i {
   width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;
@@ -995,6 +997,10 @@
   height:34px;padding:0 16px;border:1px solid #165dff;border-radius:8px;
   background:#165dff;color:#fff;font-size:12px;font-weight:600;cursor:pointer;
 }
+.attendance-prd .aprd-import-v2 .aprd-import-preview {padding:0;border:0;background:transparent;gap:0}
+.attendance-prd .aprd-import-v2 .aprd-import-preview[hidden],
+.attendance-prd .aprd-import-v2 .aprd-import-status[hidden],
+.attendance-prd .aprd-import-v2 .aprd-import-warnings[hidden] {display:none}
 .attendance-prd .aprd-import-v2 .aprd-import-preview-head {
   display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
   padding:10px 14px;background:#f8fafd;border:1px solid #e3eaf3;border-bottom:0;border-radius:10px 10px 0 0;
