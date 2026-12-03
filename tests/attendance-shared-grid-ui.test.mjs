@@ -373,6 +373,36 @@ test('按月按年查看：每人一行累计，写操作整排锁住只能回�
   assert.doesNotMatch(root.innerHTML,/累计教师/);
 });
 
+test('请假表保留筛选范围的全体教师，未登记行不计入请假条数',async()=>{
+  const {root,saved}=await setup();
+  await selectTable(root,'leave',{edit:false});
+  const body=()=>root.innerHTML.match(/<tbody>([\s\S]*?)<\/tbody>/)?.[1]||'';
+  for(const name of ['李老师','王老师'])assert.ok(body().includes(name));
+  assert.equal((body().match(/未登记/g)||[]).length,2);
+  assert.match(root.innerHTML,/<b>0<\/b><span>请假条数<\/span>/);
+  await root.querySelector('[data-leave-edit-toggle]').click();
+  assert.equal(root.querySelectorAll('[data-edit-leave]').length,0);
+  assert.equal(root.querySelectorAll('[data-delete-leave]').length,0);
+  await root.querySelector('[data-generate]').click();
+  assert.deepEqual(saved.seat.meta.workspace_results['leave:0'].rows,[]);
+  assert.equal((body().match(/未登记/g)||[]).length,2);
+  await root.querySelector('#aprd-subject').change('数学');
+  assert.ok(body().includes('王老师'));
+  assert.ok(!body().includes('李老师'));
+});
+
+test('请假表按月和按年回看时也保留没有请假的教师',async()=>{
+  const {root}=await setup();
+  await selectTable(root,'leave',{edit:false});
+  for(const period of ['month','year']){
+    await switchPeriod(root,period);
+    const body=root.innerHTML.match(/<tbody>([\s\S]*?)<\/tbody>/)?.[1]||'';
+    assert.ok(body.includes('李老师'),period);
+    assert.ok(body.includes('王老师'),period);
+    assert.equal((body.match(/0天/g)||[]).length,2,period);
+  }
+});
+
 test('花名册和请假表上方也有统计条，数字跟着当前筛选走',async()=>{
   const kpi=html=>[...html.matchAll(/<div class="aprd-kpi[^"]*"><b>([^<]*)<\/b><span>([^<]*)<\/span>/g)].map(m=>m[2]+'='+m[1]);
   const {root}=await setup({settings:{attendanceWorkspace:{leaves:[

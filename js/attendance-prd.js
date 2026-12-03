@@ -1986,38 +1986,54 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
     const leaveEditable = isTopEditOpen('leave');
     const result = leaveOnlyDate && !isEditing('leave') ? confirmedResult('leave') : null;
     const scope = leaveOnlyDate ? (result?.rows ?? leavesForSelection(leaveOnlyDate)) : leaveRecords;
-    const shown=scope.filter(matchesSheetFilter);
-    /* 请假表按科目筛选时同样要能看到「这个科目有多少老师」，人数取花名册而不是请假条数。 */
-    const matchedTeachers=teachers.filter(matchesSheetFilter);
-    const dayChip = leaveOnlyDate
-      ? '<span class="aprd-filter-count">仅显示 '+esc(leaveOnlyDate)+' 请假 · '+shown.length+' 条 <button type="button" class="aprd-op" data-leave-show-all>查看全部</button></span>'
-      : '<span class="aprd-filter-count">当前筛：'+esc(subject||'全部学科')+' · '+matchedTeachers.length+' 位教师 / '+shown.length+' 条请假</span>';
-    /* 请假记录只存姓名，部门和年级要回查花名册；取值口径与请假表导出一致，
-       不然屏幕上两列和导出的两列会不一样。 */
-    const teacherByName = new Map(teachers.map(t=>[String(t.name||'').trim(),t]));
-    const rows = shown.map((x,index)=>{const t=teacherByName.get(String(x.name||'').trim());
-      return '<tr><td class="aprd-serial">'+(index+1)+'</td><td>'+esc(t?deptOf(t):x.department||'高中部')+'</td><td>'+esc(t?.grade||x.grade||grade)+'</td>'
-      +'<td>'+esc(x.name)+'</td><td>'+esc(x.subject)+'</td><td>'+esc(x.type)+'</td><td>'+esc(x.start_date)+'</td><td>'+esc(x.end_date)+'</td><td>'+esc(formatLeaveDuration(x))+'</td>'
-      +(!leaveEditable||result?'<td><span class="aprd-remark">'+esc(x.remark||'—')+'</span></td>'
-        : '<td><input type="text" class="aprd-note-input" data-leave-note="'+esc(x.id)+'" value="'+escAttr(x.remark||'')+'" aria-label="'+escAttr(x.name+' 备注')+'"></td>')
-      +(leaveEditable?'<td><button data-edit-leave="'+esc(x.id)+'">编辑</button> <button data-delete-leave="'+esc(x.id)+'">删除</button></td>':'')+'</tr>';
+    const matchedTeachers = teachers.filter(matchesSheetFilter);
+    const teacherOf = record => {
+      const name = String(record.name || record.teacher || '').trim();
+      const recordGrade = record.grade || (leaveOnlyDate ? grade : '');
+      const matches = rosterTeachers.filter(teacher => String(teacher.name || '').trim()===name
+        && (!record.subject || teacher.subject===record.subject)
+        && (!recordGrade || teacher.grade===recordGrade));
+      return matches.length===1 ? matches[0] : null;
+    };
+    const shown = scope.map(record=>({record,teacher:teacherOf(record)}))
+      .filter(({record,teacher})=>matchesSheetFilter(teacher || record));
+    const withLeave = new Set(shown.map(({teacher})=>teacher));
+    const entries = [...shown, ...matchedTeachers.filter(teacher=>!withLeave.has(teacher))
+      .map(teacher=>({teacher,record:null}))];
+    const records = shown.map(({record})=>record);
+    const dayChip = '<span class="aprd-filter-count">'+(leaveOnlyDate ? esc(leaveOnlyDate)+' · ' : '全部日期 · ')
+      +matchedTeachers.length+' 位教师 · '+records.length+' 条请假'
+      +(leaveOnlyDate ? ' <button type="button" class="aprd-op" data-leave-show-all>查看全部</button>' : '')+'</span>';
+    const rows = entries.map(({record,teacher},index)=>{
+      const name = record?.name || record?.teacher || teacher?.name || '';
+      const department = teacher ? deptOf(teacher) : record?.department || '高中部';
+      return '<tr><td class="aprd-serial">'+(index+1)+'</td><td>'+esc(department)+'</td><td>'+esc(teacher?.grade||record?.grade||grade)+'</td>'
+        +'<td>'+esc(name)+'</td><td>'+esc(record?.subject||teacher?.subject||'')+'</td>'
+        +'<td>'+esc(record ? record.type || '未填写' : '未登记')+'</td>'
+        +'<td>'+esc(record?.start_date||'—')+'</td><td>'+esc(record?.end_date||'—')+'</td>'
+        +'<td>'+esc(record ? formatLeaveDuration(record) : '—')+'</td>'
+        +'<td>'+(record && leaveEditable && !result
+          ? '<input type="text" class="aprd-note-input" data-leave-note="'+esc(record.id)+'" value="'+escAttr(record.remark||'')+'" aria-label="'+escAttr(name+' 备注')+'">'
+          : '<span class="aprd-remark">'+esc(record?.remark||'—')+'</span>')+'</td>'
+        +(leaveEditable ? '<td>'+(record
+          ? '<button data-edit-leave="'+esc(record.id)+'">编辑</button> <button data-delete-leave="'+esc(record.id)+'">删除</button>'
+          : '')+'</td>' : '')+'</tr>';
     }).join('');
-    const emptyMessage = scope.length ? '暂无符合筛选条件的请假记录'
-      : leaveOnlyDate ? '所选日期暂无请假记录，可点击「新增请假」登记'
-        : '暂无请假记录，可点击「新增请假」登记';
-    tabCorner = tabCornerHtml('', teachers.length);
+    const emptyMessage = '当前筛选下暂无教师或请假记录';
+    tabCorner = tabCornerHtml('', matchedTeachers.length);
     const leaveColumns = ['序号',...ATTENDANCE_COLUMNS.leave];
     /* 请假表也要统计条（用户 11-22 要求）：条数按当前筛选的请假记录数，
        时长把天数和小时各自累加，和汇总表、导出的「请假时长」同一口径。 */
-    const leaveTypeCount = name => shown.filter(x => String(x.type || '').trim() === name).length;
+    const leaveTypeCount = name => records.filter(x => String(x.type || '').trim() === name).length;
     const leaveKpis = [
-      ['请假教师', new Set(shown.map(x => String(x.name || '').trim()).filter(Boolean)).size],
-      ['请假条数', shown.length],
+      ['请假教师', new Set(shown.map(({teacher,record})=>teacher
+        || JSON.stringify([record.grade || grade,record.name || record.teacher,record.subject]))).size],
+      ['请假条数', records.length],
       ['病假', leaveTypeCount('病假')],
       ['事假', leaveTypeCount('事假')],
       ['累计时长', formatLeaveDuration({
-        days: shown.reduce((sum, x) => sum + (Number(x.days) || 0), 0),
-        hours: shown.reduce((sum, x) => sum + (Number(x.hours) || 0), 0),
+        days: records.reduce((sum, x) => sum + (Number(x.days) || 0), 0),
+        hours: records.reduce((sum, x) => sum + (Number(x.hours) || 0), 0),
       })],
     ];
     topMeta = dayChip;
@@ -2191,12 +2207,11 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       if (rangeState === state) { state.loading = false; paint(); }
     }
   };
-  /* 每张表只看和自己有关的累计行：上课表要上课或听课有数，请假表要有请假时长。 */
+  /* 上课表和教研表只列有对应累计记录的人。 */
   const RANGE_FILTER = {
     roster:()=>true, seat:()=>true, summary:()=>true,
     class:row=>row.classes>0||row.listens>0,
     research:row=>row.research>0,
-    leave:row=>row.leaveDays>0||row.leaveHours>0,
   };
   const rangeHtml = type => {
     const state = rangeState && rangeState.key===rangeKey() ? rangeState : null;
