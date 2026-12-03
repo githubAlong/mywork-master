@@ -1092,37 +1092,52 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
     const menu=root.querySelector('[data-roster-export-menu]');if(menu)menu.hidden=true;
   };
   const openRosterImport = () => {
-    if(!grade){toast('请先新建或选择归属年级','warn');return;}
+    const deptList=[...new Set([...orgDepartments.map(item=>item.name),...rosterTeachers.map(deptOf),...Object.values(prefs.departments||{}).flat(),'高中部'].filter(Boolean))];
+    const gradeList=[...new Set([...grades,grade].filter(Boolean))];
+    const subjectList=[...new Set([...teacherSubjects(),...ROSTER_SUBJECTS].filter(Boolean))];
+    if(!gradeList.length){toast('请先新建或选择归属年级','warn');return;}
+    let importDept=department||deptList[0]||'高中部';
+    let importGrade=grade||gradeList[0]||'';
+    let importSubject=subject||'';
+    const optHtml=(list,selected)=>list.map(item=>'<option value="'+escAttr(item)+'"'+(item===selected?' selected':'')+'>'+esc(item)+'</option>').join('');
     const dialog=document.createElement('div');dialog.className='attendance-prd aprd-dialog aprd-roster-dialog';
-    dialog.innerHTML='<section class="aprd-roster-import">'
-      +'<header><div class="aprd-import-head"><span class="aprd-import-badge">批量导入</span>'
-      +'<div><h3>导入教师名单</h3><p>目标年级 <b>'+esc(grade)+'</b> · 先识别预览，确认后才写入花名册，原有考勤记录不会被覆盖</p></div></div>'
-      +'<button type="button" data-import-close aria-label="关闭">×</button></header>'
+    dialog.innerHTML='<section class="aprd-roster-import aprd-import-v2">'
+      +'<header class="aprd-imp-head"><div><h3>导入教师名单</h3>'
+      +'<p>先选择归属部门、归属年级和学科，识别预览确认后才写入花名册，原有考勤记录不会被覆盖</p></div>'
+      +'<div class="aprd-imp-head-actions"><button type="button" class="aprd-imp-tpl" data-import-template>↓ 下载 Excel 模板</button>'
+      +'<button type="button" class="aprd-imp-x" data-import-close aria-label="关闭">×</button></div></header>'
+      +'<div class="aprd-imp-target"><span class="aprd-imp-target-lbl">导入目标</span>'
+      +'<label>归属部门 <select id="aprd-import-dept">'+optHtml(deptList,importDept)+'</select></label>'
+      +'<label>归属年级 <select id="aprd-import-grade">'+optHtml(gradeList,importGrade)+'</select></label>'
+      +'<label>学科 <select id="aprd-import-subject"><option value="">按文件识别</option>'+optHtml(subjectList,importSubject)+'</select></label>'
+      +'<span class="aprd-imp-target-hint">文件未标明时默认套用所选目标，预览表可逐行改</span></div>'
       +'<div class="aprd-import-body">'
-      +'<ol class="aprd-import-steps"><li class="on"><i>1</i>选择名单</li><li><i>2</i>核对预览</li><li><i>3</i>确认导入</li></ol>'
-      +'<div class="aprd-import-sources">'
-      +'<section class="aprd-import-card aprd-upload-zone">'
-      +'<div class="aprd-import-card-head"><span class="aprd-import-num">1</span><div><b>上传名单文件</b><small>XLSX / XLS / CSV / PDF / JPG / PNG / WebP</small></div></div>'
+      +'<ol class="aprd-import-steps"><li class="on"><i>1</i><span>选择或粘贴名单</span></li><li class="aprd-step-line" aria-hidden="true"></li><li><i>2</i><span>核对预览</span></li><li class="aprd-step-line" aria-hidden="true"></li><li><i>3</i><span>确认导入</span></li></ol>'
+      +'<div class="aprd-imp-seg" role="tablist">'
+      +'<button type="button" data-import-mode="upload" class="on">📁 上传文件</button>'
+      +'<button type="button" data-import-mode="paste">📋 粘贴表格</button></div>'
+      +'<section class="aprd-upload-zone aprd-imp-drop" data-import-pane="upload">'
       +'<input id="aprd-import-file" type="file" accept=".xlsx,.xls,.xlsm,.csv,.tsv,.txt,.pdf,.png,.jpg,.jpeg,.webp">'
       +'<span class="aprd-upload-icon">↑</span>'
-      +'<p class="aprd-upload-title">把文件拖到这里，或点击选择文件</p>'
-      +'<button type="button" data-import-browse>选择文件</button>'
-      +'<small class="aprd-upload-note">上传后自动识别姓名、学科等列，识别结果可逐项修改</small>'
+      +'<p class="aprd-upload-title">将名单文件拖到这里，或点击选择文件</p>'
+      +'<small class="aprd-upload-note">自动识别姓名、学科、归属部门等列，识别结果支持逐行核对与修改</small>'
+      +'<button type="button" class="primary" data-import-browse>选择文件</button>'
+      +'<div class="aprd-imp-fmts"><span>XLSX / XLS</span><span>CSV / TSV</span><span>PDF</span><span>JPG / PNG / WebP</span></div>'
       +'</section>'
-      +'<section class="aprd-import-card aprd-import-paste">'
-      +'<div class="aprd-import-card-head"><span class="aprd-import-num">2</span><div><b>粘贴 Excel 表格</b><small>从表格里直接复制姓名、学科等列</small></div></div>'
+      +'<section class="aprd-imp-paste-pane" data-import-pane="paste" hidden>'
       +'<label class="aprd-visually-hidden" for="aprd-import-text">粘贴 Excel 表格内容</label>'
-      +'<textarea id="aprd-import-text" rows="4" placeholder="复制 Excel 中的姓名、学科等列，然后粘贴到这里…"></textarea>'
-      +'<div class="aprd-import-paste-actions"><button type="button" data-import-template>下载 Excel 模板</button><button type="button" class="primary" data-import-paste>解析粘贴内容</button></div>'
-      +'</section></div>'
-      +'<div class="aprd-import-status" id="aprd-import-status" role="status">上传后会先识别并显示预览，只有点击「确认导入」才会写入花名册。</div>'
+      +'<textarea id="aprd-import-text" rows="4" placeholder="从 Excel 或 WPS 复制姓名、学科、归属部门等列，直接粘贴到这里…"></textarea>'
+      +'<div class="aprd-imp-paste-foot"><span>支持从 Excel / WPS 直接复制多行，自动识别列顺序</span>'
+      +'<button type="button" class="primary" data-import-paste>解析粘贴内容</button></div>'
+      +'</section>'
+      +'<div class="aprd-import-status" id="aprd-import-status" role="status">上传文件或粘贴表格后，这里会展示可逐行修改的核对预览；只有点击右下角「确认导入」才会写入花名册。</div>'
       +'<div class="aprd-import-warnings" id="aprd-import-warnings" hidden></div>'
       +'<div class="aprd-import-preview" id="aprd-import-preview" hidden>'
-      +'<div class="aprd-import-preview-head"><b>名单预览</b><span>核对姓名、学科与处理方式后确认导入</span></div>'
-      +'<div class="aprd-import-summary" id="aprd-import-summary"></div>'
-      +'<div class="aprd-import-table-wrap"><table><thead><tr><th>序号</th><th>姓名</th><th>学科</th><th>归属部门</th><th>来源年级</th><th>处理方式</th></tr></thead><tbody id="aprd-import-rows"></tbody></table></div>'
+      +'<div class="aprd-import-preview-head"><div class="aprd-imp-prev-left"><b>核对预览</b><div class="aprd-import-summary" id="aprd-import-summary"></div></div>'
+      +'<button type="button" class="aprd-imp-clear" data-import-clear>清空重选</button></div>'
+      +'<div class="aprd-import-table-wrap"><table><thead><tr><th>序号</th><th>姓名</th><th>学科</th><th>归属部门</th><th>归属年级</th><th>处理方式</th></tr></thead><tbody id="aprd-import-rows"></tbody></table></div>'
       +'</div></div>'
-      +'<footer><span class="aprd-import-foot-note">导入后可在花名册继续维护</span>'
+      +'<footer><span class="aprd-import-foot-note">导入后可在花名册中继续维护入职时间、手机号与备注</span>'
       +'<div class="aprd-import-foot-actions"><button type="button" data-import-close>取消</button><button type="button" class="primary" data-import-confirm disabled>确认导入</button></div></footer>'
       +'</section>';
     document.body.append(dialog);
@@ -1135,6 +1150,11 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
     dialog.querySelectorAll('[data-import-close]').forEach(button=>button.onclick=close);
     $('[data-import-template]').onclick=downloadRosterTemplate;
     const updateStatus=(message)=>{$('#aprd-import-status').textContent=message;};
+    const setMode=(mode)=>{
+      dialog.querySelectorAll('[data-import-mode]').forEach(btn=>btn.classList.toggle('on',btn.dataset.importMode===mode));
+      dialog.querySelectorAll('[data-import-pane]').forEach(pane=>{pane.hidden=pane.dataset.importPane!==mode;});
+    };
+    dialog.querySelectorAll('[data-import-mode]').forEach(btn=>btn.onclick=()=>setMode(btn.dataset.importMode));
     const refreshDuplicates=()=>{
       const seen=new Set();
       importRows=importRows.map((row)=>{
@@ -1154,60 +1174,105 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
     const renderPreview=()=>{
       refreshDuplicates();
       const preview=$('#aprd-import-preview');
-      preview.hidden=false;
+      const hasRows=importRows.length>0;
+      preview.hidden=!hasRows;
+      $('#aprd-import-status').hidden=hasRows;
+      const steps=dialog.querySelectorAll('.aprd-import-steps li:not(.aprd-step-line)');
+      if(steps[0])steps[0].classList.toggle('done',hasRows);
+      if(steps[1])steps[1].classList.toggle('on',hasRows);
+      if(!hasRows){
+        $('[data-import-confirm]').disabled=true;
+        $('[data-import-confirm]').textContent='确认导入';
+        $('#aprd-import-warnings').hidden=true;
+        return;
+      }
       const completeRow=row=>String(row.name||'').trim()&&String(row.subject||'').trim();
       const incomplete=importRows.filter(row=>!completeRow(row)).length;
-      const invalid=importRows.filter(row=>row.action!=='skip'&&!completeRow(row)).length;
       const additions=importRows.filter(row=>row.action==='add'&&completeRow(row)).length;
       const updates=importRows.filter(row=>row.action==='update'&&completeRow(row)).length;
       const skipped=importRows.filter(row=>row.action==='skip').length;
-      $('#aprd-import-summary').innerHTML='<span class="aprd-chip total">识别 <b>'+importRows.length+'</b> 条</span>'
+      const validTotal=additions+updates;
+      $('#aprd-import-summary').innerHTML='<span class="aprd-chip total">共识别 <b>'+importRows.length+'</b> 条</span>'
         +'<span class="aprd-chip add">新增 <b>'+additions+'</b></span>'
         +'<span class="aprd-chip update">更新 <b>'+updates+'</b></span>'
         +'<span class="aprd-chip skip">跳过 <b>'+skipped+'</b></span>'
         +(incomplete?'<span class="aprd-chip warn">'+incomplete+' 条待补全</span>':'');
-      const steps=dialog.querySelectorAll('.aprd-import-steps li');
-      if(steps[1])steps[1].classList.add('on');
       $('#aprd-import-warnings').hidden=!importWarnings.length;
       $('#aprd-import-warnings').textContent=importWarnings.join('；');
       $('#aprd-import-rows').innerHTML=importRows.map((row,index)=>{
         const status=row.duplicateKind==='file'?'文件内重复':row.duplicateKind==='existing'?'名册已存在':(!row.name||!row.subject?'信息不完整':'可导入');
         const options=row.duplicateKind==='file'?'<option value="skip" selected>跳过重复行</option>':row.duplicateKind==='existing'?'<option value="skip" '+(row.action==='skip'?'selected':'')+'>跳过已存在</option><option value="update" '+(row.action==='update'?'selected':'')+'>更新已有人员</option>':'<option value="add" '+(row.action==='add'?'selected':'')+'>新增人员</option><option value="skip" '+(row.action==='skip'?'selected':'')+'>跳过此行</option>';
-        return '<tr><td>'+esc(row.serial||index+1)+'</td><td><input data-import-field="name" data-index="'+index+'" value="'+esc(row.name||'')+'" aria-label="姓名"></td><td><input data-import-field="subject" data-index="'+index+'" value="'+esc(row.subject||'')+'" aria-label="学科"></td><td><input data-import-field="department" data-index="'+index+'" value="'+esc(row.department||'')+'" aria-label="归属部门" placeholder="高中部"></td><td>'+esc(row.grade||grade)+'</td><td><select data-import-action="'+index+'">'+options+'</select><small class="aprd-import-row-status">'+status+'</small></td></tr>';
+        const rowGrade=row.grade||importGrade;
+        const rowGrades=[...new Set([...gradeList,rowGrade].filter(Boolean))];
+        return '<tr><td>'+esc(row.serial||index+1)+'</td>'
+          +'<td><input data-import-field="name" data-index="'+index+'" value="'+escAttr(row.name||'')+'" aria-label="姓名"></td>'
+          +'<td><input data-import-field="subject" data-index="'+index+'" value="'+escAttr(row.subject||'')+'" aria-label="学科"></td>'
+          +'<td><input data-import-field="department" data-index="'+index+'" value="'+escAttr(row.department||importDept)+'" aria-label="归属部门" placeholder="高中部"></td>'
+          +'<td><select data-import-field="grade" data-index="'+index+'" aria-label="归属年级">'+optHtml(rowGrades,rowGrade)+'</select></td>'
+          +'<td><div class="aprd-imp-act-cell"><select data-import-action="'+index+'">'+options+'</select><small class="aprd-import-row-status">'+status+'</small></div></td></tr>';
       }).join('');
-      $('[data-import-confirm]').disabled=!importRows.some(row=>row.action!=='skip'&&String(row.name||'').trim()&&String(row.subject||'').trim());
+      $('[data-import-confirm]').disabled=!validTotal;
+      $('[data-import-confirm]').textContent=validTotal?'确认导入（'+validTotal+' 人）':'确认导入';
     };
     let importWarnings=[];
     const acceptParsed=(result)=>{
-      importRows=(result.rows||[]).map((row,index)=>({...row,serial:row.serial||index+1,action:row.name&&row.subject?'add':'skip'}));
+      importRows=(result.rows||[]).map((row,index)=>{
+        const resolvedSubject=String(row.subject||'').trim()||importSubject;
+        const resolvedDept=String(row.department||'').trim()||importDept;
+        const resolvedGrade=String(row.grade||'').trim()||importGrade;
+        return {...row,serial:row.serial||index+1,subject:resolvedSubject,department:resolvedDept,grade:resolvedGrade,action:row.name&&resolvedSubject?'add':'skip'};
+      });
       importWarnings=[...(result.warnings||[])];
-      if(result.grade&&result.grade!==grade)importWarnings.unshift('文件标题识别到'+result.grade+'，当前导入目标为'+grade+'；请确认名单属于当前年级。');
+      if(result.grade&&result.grade!==importGrade)importWarnings.unshift('文件标题识别到'+result.grade+'，当前导入目标为'+importGrade+'；可在上方切换目标年级或在预览表逐行调整。');
+      renderPreview();
+    };
+    $('#aprd-import-dept').onchange=e=>{
+      importDept=e.target.value;
+      if(importRows.length){importRows.forEach(r=>{r.department=importDept;});renderPreview();}
+    };
+    $('#aprd-import-grade').onchange=e=>{
+      importGrade=e.target.value;
+      if(importRows.length){importRows.forEach(r=>{r.grade=importGrade;});renderPreview();}
+    };
+    $('#aprd-import-subject').onchange=e=>{
+      importSubject=e.target.value;
+      if(importRows.length&&importSubject){importRows.forEach(r=>{r.subject=importSubject;});renderPreview();}
+    };
+    $('[data-import-clear]').onclick=()=>{
+      importRows=[];importWarnings=[];
+      updateStatus('上传文件或粘贴表格后，这里会展示可逐行修改的核对预览；只有点击右下角「确认导入」才会写入花名册。');
       renderPreview();
     };
     const parseFile=async(file)=>{
       if(!file)return;
+      $('#aprd-import-status').hidden=false;
       updateStatus('正在解析 '+file.name+'…');
       $('[data-import-confirm]').disabled=true;
       try{
-        const result=await parseRosterFile(file,grade,updateStatus);
+        const result=await parseRosterFile(file,importGrade,updateStatus);
         acceptParsed(result);
         const recognizedCount=Number.isFinite(Number(result.recognizedCount))?Number(result.recognizedCount):result.rows.length;
         const expectedCount=Number(result.expectedCount)||result.rows.length;
         updateStatus(recognizedCount<expectedCount
           ? '识别完成：有效识别 '+recognizedCount+' / '+expectedCount+' 条，缺失项已保留，请逐项补全或跳过。'
           : '识别完成：'+recognizedCount+' 条，请逐项核对后确认导入。');
-      }catch(error){updateStatus(error.message||'文件解析失败');toast(error.message||'文件解析失败','err');}
+      }catch(error){$('#aprd-import-status').hidden=false;updateStatus(error.message||'文件解析失败');toast(error.message||'文件解析失败','err');}
     };
     const fileInput=$('#aprd-import-file');
+    const dropZone=$('.aprd-upload-zone');
     $('[data-import-browse]').addEventListener('click',(event)=>{event.preventDefault();fileInput.click();});
-    $('.aprd-upload-zone').addEventListener('click',(event)=>{if(!event.target.closest('[data-import-browse]'))fileInput.click();});
+    dropZone.addEventListener('click',(event)=>{if(!event.target.closest('[data-import-browse]'))fileInput.click();});
+    dropZone.addEventListener('dragover',(event)=>{event.preventDefault();dropZone.classList.add('is-drag');});
+    dropZone.addEventListener('dragleave',()=>dropZone.classList.remove('is-drag'));
+    dropZone.addEventListener('drop',(event)=>{event.preventDefault();dropZone.classList.remove('is-drag');const file=event.dataTransfer?.files?.[0];if(file)parseFile(file);});
     fileInput.onchange=()=>{const file=fileInput.files?.[0];fileInput.value='';if(file)parseFile(file);};
     $('[data-import-paste]').onclick=async()=>{
       const text=$('#aprd-import-text').value.trim();
       if(!text){toast('请先粘贴 Excel 表格内容','warn');return;}
+      $('#aprd-import-status').hidden=false;
       updateStatus('正在解析粘贴的表格…');
-      try{acceptParsed(await parseRosterText(text,grade));updateStatus('解析完成，请检查预览后确认导入。');}
-      catch(error){updateStatus(error.message||'粘贴内容解析失败');toast(error.message||'解析失败','err');}
+      try{acceptParsed(await parseRosterText(text,importGrade));updateStatus('解析完成，请检查预览后确认导入。');}
+      catch(error){$('#aprd-import-status').hidden=false;updateStatus(error.message||'粘贴内容解析失败');toast(error.message||'解析失败','err');}
     };
     $('#aprd-import-rows').addEventListener('input',(event)=>{
       const input=event.target.closest('[data-import-field]');
@@ -1219,7 +1284,11 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       const action=event.target.closest('[data-import-action]');
       if(action){const row=importRows[Number(action.dataset.importAction)];if(row)row.action=action.value;renderPreview();return;}
       const field=event.target.closest('[data-import-field]');
-      if(field&&['name','subject'].includes(field.dataset.importField))renderPreview();
+      if(field){
+        const index=Number(field.dataset.index);
+        if(importRows[index])importRows[index][field.dataset.importField]=field.value;
+        if(['name','subject'].includes(field.dataset.importField))renderPreview();
+      }
     });
     $('[data-import-confirm]').onclick=async()=>{
       refreshDuplicates();
@@ -1230,27 +1299,38 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       const updates=selected.filter(row=>row.action==='update'&&row.duplicateId);
       try{
         $('[data-import-confirm]').disabled=true;
+        $('#aprd-import-status').hidden=false;
         updateStatus('正在写入教师名单…');
-        const steps=dialog.querySelectorAll('.aprd-import-steps li');
+        const steps=dialog.querySelectorAll('.aprd-import-steps li:not(.aprd-step-line)');
         if(steps[2])steps[2].classList.add('on');
-        let addedIds=[];
+        const teacherMeta={...(prefs.teacherMeta||{})};
         if(additions.length){
-          const result=await api.post('/teachers',{grade,items:additions.map(row=>({name:row.name,subject:row.subject}))});
-          addedIds=Array.isArray(result?.ids)?result.ids:[];
+          const byGrade=new Map();
+          for(const row of additions){
+            const g=String(row.grade||importGrade||grade).trim();
+            if(!byGrade.has(g))byGrade.set(g,[]);
+            byGrade.get(g).push(row);
+          }
+          for(const [g,group] of byGrade){
+            if(!grades.includes(g))await api.post('/grades',{name:g});
+            const result=await api.post('/teachers',{grade:g,items:group.map(row=>({name:row.name,subject:row.subject}))});
+            const addedIds=Array.isArray(result?.ids)?result.ids:[];
+            group.forEach((row,index)=>{
+              const id=addedIds[index];
+              const dept=String(row.department||importDept||'').trim();
+              if(id&&dept)teacherMeta[String(id)]={...(teacherMeta[String(id)]||{}),department:dept};
+            });
+          }
         }
         for(const row of updates){
-          await api.patch('/teachers/'+row.duplicateId,{name:row.name,subject:row.subject,active:1});
+          const g=String(row.grade||importGrade||grade).trim();
+          await api.patch('/teachers/'+row.duplicateId,{name:row.name,subject:row.subject,grade:g,active:1});
+          const dept=String(row.department||importDept||'').trim();
+          if(dept)teacherMeta[String(row.duplicateId)]={...(teacherMeta[String(row.duplicateId)]||{}),department:dept};
         }
-        const teacherMeta={...(prefs.teacherMeta||{})};
-        additions.forEach((row,index)=>{
-          const id=addedIds[index];
-          if(id&&(row.department||''))teacherMeta[String(id)]={...(teacherMeta[String(id)]||{}),department:row.department};
-        });
-        updates.forEach(row=>{
-          if(row.department)teacherMeta[String(row.duplicateId)]={...(teacherMeta[String(row.duplicateId)]||{}),department:row.department};
-        });
         if(JSON.stringify(teacherMeta)!==JSON.stringify(prefs.teacherMeta||{}))await savePrefs({teacherMeta});
         if(additions.length || updates.length)editConfirmedSheet();
+        if(importGrade && importGrade!==grade)grade=importGrade;
         close();
         await load();
         toast('导入完成：新增 '+additions.length+' 人，更新 '+updates.length+' 人，跳过 '+(importRows.length-additions.length-updates.length)+' 人','ok',3600);

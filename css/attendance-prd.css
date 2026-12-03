@@ -908,3 +908,102 @@
   .aprd-create-types button {min-height:68px}
   .aprd-create-fields {gap:12px}
 }
+/* 「导入教师名单」弹窗 v2（用户 12-03）：目标栏 + 三步进度条 + 上传/粘贴切换 + 动态预览 */
+.attendance-prd .aprd-import-v2 {border-radius:16px;overflow:hidden;max-width:860px;width:min(860px,96vw)}
+.attendance-prd .aprd-import-v2 .aprd-imp-head {
+  display:flex;align-items:flex-start;justify-content:space-between;gap:14px;
+  padding:18px 22px 15px;border-bottom:1px solid #edf1f6;background:#fff;
+}
+.attendance-prd .aprd-import-v2 .aprd-imp-head h3 {margin:0;font-size:18px;font-weight:700;color:#172744}
+.attendance-prd .aprd-import-v2 .aprd-imp-head p {margin:5px 0 0;font-size:12px;color:#7a899e}
+.attendance-prd .aprd-import-v2 .aprd-imp-head-actions {display:flex;align-items:center;gap:8px;flex:none}
+.attendance-prd .aprd-import-v2 .aprd-imp-tpl {
+  height:34px;padding:0 13px;border:1px solid #c9dcff;border-radius:8px;
+  background:#f4f8ff;color:#165dff;font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap;
+}
+.attendance-prd .aprd-import-v2 .aprd-imp-tpl:hover {background:#eaf2ff;border-color:#165dff}
+.attendance-prd .aprd-import-v2 .aprd-imp-x {
+  width:34px;height:34px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;
+  color:#64748b;font-size:18px;line-height:1;cursor:pointer;display:grid;place-items:center;
+}
+.attendance-prd .aprd-import-v2 .aprd-imp-x:hover {background:#f8fafc;color:#172744}
+.attendance-prd .aprd-import-v2 .aprd-imp-target {
+  display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;
+  padding:11px 22px;background:#f8fafd;border-bottom:1px solid #edf1f6;
+}
+.attendance-prd .aprd-import-v2 .aprd-imp-target-lbl {font-size:12px;font-weight:700;color:#172744;white-space:nowrap}
+.attendance-prd .aprd-import-v2 .aprd-imp-target label {
+  display:inline-flex;align-items:center;gap:7px;font-size:12px;color:#60738d;white-space:nowrap;
+}
+.attendance-prd .aprd-import-v2 .aprd-imp-target select {
+  height:32px;min-width:110px;padding:0 10px;border:1px solid #dce5f1;border-radius:8px;
+  background:#fff;color:#22334c;font-size:12px;
+}
+.attendance-prd .aprd-import-v2 .aprd-imp-target-hint {font-size:11.5px;color:#8b98ab;margin-left:auto}
+.attendance-prd .aprd-import-v2 .aprd-import-steps {
+  display:flex;align-items:center;gap:10px;list-style:none;margin:0;padding:0;font-size:12px;color:#7a899e;
+}
+.attendance-prd .aprd-import-v2 .aprd-import-steps li {display:inline-flex;align-items:center;gap:7px;white-space:nowrap;background:transparent;border:0;padding:0}
+.attendance-prd .aprd-import-v2 .aprd-import-steps li.aprd-step-line {flex:1;height:1px;background:#e2e8f0;min-width:16px}
+.attendance-prd .aprd-import-v2 .aprd-import-steps i {
+  width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;
+  font-style:normal;font-size:11px;font-weight:700;background:#eef2f7;color:#7a899e;
+}
+.attendance-prd .aprd-import-v2 .aprd-import-steps li.on i {background:#165dff;color:#fff}
+.attendance-prd .aprd-import-v2 .aprd-import-steps li.on span {color:#172744;font-weight:600}
+.attendance-prd .aprd-import-v2 .aprd-import-steps li.done i {background:#e6f9f0;color:#087c54}
+.attendance-prd .aprd-import-v2 .aprd-imp-seg {
+  display:inline-flex;width:fit-content;background:#f1f5f9;padding:3px;border-radius:10px;gap:2px;
+}
+.attendance-prd .aprd-import-v2 .aprd-imp-seg button {
+  height:30px;padding:0 14px;border:0;border-radius:7px;background:transparent;
+  font-size:12px;color:#60738d;cursor:pointer;transition:all .15s;
+}
+.attendance-prd .aprd-import-v2 .aprd-imp-seg button.on {
+  background:#fff;color:#165dff;font-weight:600;box-shadow:0 1px 3px rgba(15,23,42,.08);
+}
+.attendance-prd .aprd-import-v2 .aprd-imp-drop {
+  padding:26px 20px;border:1.5px dashed #bfd4f6;border-radius:12px;
+  background:linear-gradient(180deg,#fafcff 0%,#f5f9ff 100%);cursor:pointer;transition:all .15s;
+}
+.attendance-prd .aprd-import-v2 .aprd-imp-drop:hover,
+.attendance-prd .aprd-import-v2 .aprd-imp-drop.is-drag {border-color:#165dff;background:#eef5ff}
+.attendance-prd .aprd-import-v2 .aprd-imp-drop[hidden],
+.attendance-prd .aprd-import-v2 .aprd-imp-paste-pane[hidden] {display:none}
+.attendance-prd .aprd-import-v2 .aprd-imp-drop .aprd-upload-title {margin:4px 0 0;font-size:14px;font-weight:600;color:#172744}
+.attendance-prd .aprd-import-v2 .aprd-imp-drop button.primary {
+  margin-top:8px;height:34px;padding:0 18px;border:1px solid #165dff;border-radius:8px;
+  background:#165dff;color:#fff;font-size:12px;font-weight:600;cursor:pointer;
+}
+.attendance-prd .aprd-import-v2 .aprd-imp-drop button.primary:hover {background:#0e4fe0}
+.attendance-prd .aprd-import-v2 .aprd-imp-fmts {display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:10px}
+.attendance-prd .aprd-import-v2 .aprd-imp-fmts span {
+  height:22px;padding:0 8px;border-radius:6px;background:#fff;border:1px solid #e2e8f0;
+  font-size:11px;color:#64748b;display:inline-flex;align-items:center;
+}
+.attendance-prd .aprd-import-v2 .aprd-imp-paste-pane {
+  border:1px solid #dce5f1;border-radius:12px;padding:14px;background:#fcfdff;display:grid;gap:10px;
+}
+.attendance-prd .aprd-import-v2 .aprd-imp-paste-pane textarea {
+  width:100%;min-height:96px;resize:vertical;border:1px solid #dce5f1;border-radius:8px;
+  padding:10px 12px;font:12px/1.6 inherit;color:#22334c;background:#fff;box-sizing:border-box;
+}
+.attendance-prd .aprd-import-v2 .aprd-imp-paste-pane textarea:focus {outline:none;border-color:#165dff}
+.attendance-prd .aprd-import-v2 .aprd-imp-paste-foot {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.attendance-prd .aprd-import-v2 .aprd-imp-paste-foot span {font-size:12px;color:#7a899e}
+.attendance-prd .aprd-import-v2 .aprd-imp-paste-foot button.primary {
+  height:34px;padding:0 16px;border:1px solid #165dff;border-radius:8px;
+  background:#165dff;color:#fff;font-size:12px;font-weight:600;cursor:pointer;
+}
+.attendance-prd .aprd-import-v2 .aprd-import-preview-head {
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  padding:10px 14px;background:#f8fafd;border:1px solid #e3eaf3;border-bottom:0;border-radius:10px 10px 0 0;
+}
+.attendance-prd .aprd-import-v2 .aprd-imp-prev-left {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.attendance-prd .aprd-import-v2 .aprd-imp-clear {
+  border:0;background:transparent;color:#60738d;font-size:12px;cursor:pointer;padding:4px 8px;border-radius:6px;
+}
+.attendance-prd .aprd-import-v2 .aprd-imp-clear:hover {color:#165dff;background:#edf4ff}
+.attendance-prd .aprd-import-v2 .aprd-import-table-wrap {border-radius:0 0 10px 10px}
+.attendance-prd .aprd-import-v2 .aprd-imp-act-cell {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.attendance-prd .aprd-import-v2 .aprd-imp-act-cell .aprd-import-row-status {margin-top:0;white-space:nowrap}
