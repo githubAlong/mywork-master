@@ -380,7 +380,9 @@ test('请假表保留筛选范围的全体教师，未登记行不计入请假�
   for(const name of ['李老师','王老师'])assert.ok(body().includes(name));
   assert.equal((body().match(/未登记/g)||[]).length,2);
   assert.match(root.innerHTML,/<b>0<\/b><span>请假条数<\/span>/);
+  assert.equal(root.querySelectorAll('[data-register-leave]').length,0);
   await root.querySelector('[data-leave-edit-toggle]').click();
+  assert.deepEqual(root.querySelectorAll('[data-register-leave]').map(button=>button.dataset.registerLeave),['1','2']);
   assert.equal(root.querySelectorAll('[data-edit-leave]').length,0);
   assert.equal(root.querySelectorAll('[data-delete-leave]').length,0);
   await root.querySelector('[data-generate]').click();

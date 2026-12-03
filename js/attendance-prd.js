@@ -1386,7 +1386,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
           /* combo：输入框 + datalist 候选。既能下拉选已有值，也能手动输入新值（用户 11-25 要求）。 */
           :f.type==='combo'?'<input name="'+escAttr(f.key)+'" type="text" list="'+escAttr(f.key)+'-list" value="'+escAttr(value)+'"'+required+' autocomplete="off">'
             +'<datalist id="'+escAttr(f.key)+'-list">'+(f.options||[]).map(o=>'<option value="'+escAttr(o.value??o)+'">'+esc(o.label??'')+'</option>').join('')+'</datalist>'
-          :'<input name="'+escAttr(f.key)+'" type="'+(f.type||'text')+'" value="'+escAttr(value)+'"'+required+(f.min!==undefined?' min="'+f.min+'"':'')+(f.step?' step="'+f.step+'"':'')+'>';
+          :'<input name="'+escAttr(f.key)+'" type="'+(f.type||'text')+'" value="'+escAttr(value)+'"'+required+(f.readOnly?' readonly':'')+(f.min!==undefined?' min="'+f.min+'"':'')+(f.step?' step="'+f.step+'"':'')+'>';
         return '<label>'+esc(f.label)+input+'</label>';
       }).join('')+
       '<div class="aprd-foot"><button type="button" data-cancel>取消</button><button class="primary" type="submit">保存</button></div></form>';
@@ -1410,10 +1410,20 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       durationUnit.addEventListener('change',syncDurationMode);
       syncDurationMode();
     }
-    dialog.querySelector('[data-cancel]').onclick=()=>dialog.remove();
-    form.onsubmit=async e=>{e.preventDefault();const data=Object.fromEntries(new FormData(form));try{await onSave(data);dialog.remove();}catch(err){toast(err.message||'保存失败','err');}};
+    const cancel=dialog.querySelector('[data-cancel]');
+    const submit=form.querySelector('[type="submit"]');
+    cancel.onclick=()=>dialog.remove();
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      if(submit.disabled)return;
+      const data=Object.fromEntries(new FormData(form));
+      submit.disabled=cancel.disabled=true;
+      try{await onSave(data);dialog.remove();}
+      catch(error){toast(error.message||'保存失败','err');}
+      finally{submit.disabled=cancel.disabled=false;}
+    };
   };
-  const editLeaveRecord = (record = null, defaultTeacher = null) => {
+  const editLeaveRecord = (record = null, defaultTeacher = null, { fixedTeacher = false } = {}) => {
     const recordName=record?.name||record?.teacher||'';
     const unitOf=record?.duration_unit==='month'?'month':record?.duration_unit==='hour'?'hour':'day';
     /* 历史数据存的「上午/下午/整天」编辑时统一回显成作息表钟点段（用户 11-22 要求） */
@@ -1425,8 +1435,10 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
     const amountOf=unitOf==='day'?dayPartOf:(record?.months??record?.hours??record?.duration??1);
     openEditor(record?'修改请假记录':'登记请假',[
       /* 教师直接手输：全校名单太长，下拉翻半天反而慢 */
-      {key:'teacher',label:'教师姓名',type:'text',required:true},
-      {key:'type',label:'类型',type:'select',options:[{value:'',label:'取消请假'},...LEAVE_TYPES.map(x=>({value:x,label:x}))]},
+      {key:'teacher',label:'教师姓名',type:'text',required:true,readOnly:fixedTeacher},
+      {key:'type',label:'类型',type:'select',required:!record,options:[
+        {value:'',label:record?'取消请假':'请选择请假类型'},...LEAVE_TYPES.map(x=>({value:x,label:x})),
+      ]},
       {key:'start_date',label:'开始日期',type:'date'},
       {key:'end_date',label:'结束日期',type:'date'},
       /* 时长单位放在时长上方，支持 小时/天/月；天用 上午/下午/1天（用户 11-15 要求），状态不再让用户选 */
@@ -1442,24 +1454,27 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       type:record?.type||'',start_date:record?.start_date||date,end_date:record?.end_date||date,
       days:amountOf,duration_unit:unitOf,day_part:dayPartOf,remark:record?.remark||'',
     },async data=>{
-      const teacherName=String(data.teacher||'').trim();
+      const teacherName=String((fixedTeacher?defaultTeacher?.name:data.teacher)||'').trim();
       if(data.type && !teacherName)throw new Error('请填写教师姓名');
-      const who=teachers.find(x=>x.name===teacherName);
+      if(!record && !data.type)throw new Error('请选择请假类型');
+      const who=fixedTeacher ? defaultTeacher : teachers.find(x=>x.name===teacherName);
       const duration = data.type ? parseLeaveDuration(data.duration_unit==='day'?data.day_part:data.days,data.duration_unit) : null;
       if(data.type && data.end_date < data.start_date)throw new Error('结束日期不能早于开始日期');
-      const next=record
-        ? leaveRecords.filter(x=>x!==record&&String(x.id)!==String(record.id))
-        : leaveRecords.slice();
-      if(data.type){
-        next.push({
-          ...(record||{}),id:record?.id||Date.now(),grade:record?.grade||grade,
-          name:teacherName||recordName||'',subject:who?.subject||record?.subject||'',type:data.type,
-          start_date:data.start_date||date,end_date:data.end_date||data.start_date||date,
-          ...duration,status:record?.status||'已批',remark:data.remark||'',
-        });
-      }
       await setGridLeaveMark(record,data.type||'');
-      await savePrefs({leaves:next});
+      await queueSave(async()=>{
+        const next=record ? leaveRecords.filter(x=>String(x.id)!==String(record.id)) : leaveRecords.slice();
+        if(data.type){
+          next.push({
+            ...(record||{}),id:record?.id||Date.now(),grade:record?.grade||who?.grade||grade,
+            name:teacherName,
+            subject:(teacherName===recordName ? record?.subject : '')||who?.subject||record?.subject||'',
+            type:data.type,start_date:data.start_date||date,end_date:data.end_date||data.start_date||date,
+            ...duration,status:record?.status||'已批',remark:data.remark||'',
+          });
+        }
+        await savePrefs({leaves:next});
+        leaveRecords=next;
+      });
       editConfirmedSheet();
       await load();
     });
@@ -2017,7 +2032,8 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
           : '<span class="aprd-remark">'+esc(record?.remark||'—')+'</span>')+'</td>'
         +(leaveEditable ? '<td>'+(record
           ? '<button data-edit-leave="'+esc(record.id)+'">编辑</button> <button data-delete-leave="'+esc(record.id)+'">删除</button>'
-          : '')+'</td>' : '')+'</tr>';
+          : '<button type="button" class="aprd-op" data-register-leave="'+escAttr(teacher.id)
+            +'" aria-label="'+escAttr(name+' 登记请假')+'">登记请假</button>')+'</td>' : '')+'</tr>';
     }).join('');
     const emptyMessage = '当前筛选下暂无教师或请假记录';
     tabCorner = tabCornerHtml('', matchedTeachers.length);
@@ -2782,6 +2798,11 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       }catch(error){toast(error.message||'删除失败','err');}
     });
     root.querySelector('[data-add-leave]')?.addEventListener('click',()=>editLeaveRecord(null,teachers[0]));
+    root.querySelectorAll('[data-register-leave]').forEach(button=>button.onclick=()=>{
+      if(busy||generating||tab!=='leave'||!isTopEditOpen('leave')||isRangeView('leave'))return;
+      const teacher=teachers.find(item=>String(item.id)===button.dataset.registerLeave);
+      if(teacher)editLeaveRecord(null,teacher,{fixedTeacher:true});
+    });
     root.querySelectorAll('[data-delete-leave]').forEach(b=>b.onclick=async()=>{
       if(!await confirmDialog('删除这条请假记录？'))return;
       const record=leaveRecords.find(x=>String(x.id)===b.dataset.deleteLeave);
