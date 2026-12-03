@@ -4,21 +4,17 @@ import { readFile } from 'node:fs/promises';
 
 const src = (await readFile(new URL('../student.html', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
 
-test('学生端 6 个页签与课堂大屏首页（wb-v415 设计稿）', () => {
-  /* v2 设计稿占位稿不含旧页签实现，正式实现后恢复 */
-  if (src.includes('学生端 · 今日任务')) return;
+test('学生端平铺首页和功能导航', () => {
   assert.match(src, /selfstudy: \{ icon: SD_ICON\.task, label: '任务' \}/);
   for (const label of ['教材', '点名', '盲盒', '违纪', '留言板']) {
-    assert.match(src, new RegExp(`label: '${label}'`), `侧栏要有「${label}」`);
+    assert.match(src, new RegExp("label: '" + label + "'"));
   }
   assert.doesNotMatch(src, /label: '自习'/);
-  assert.equal(src.match(/今日自习任务/g)?.length || 0, 0, '不再出现「今日自习任务」字样');
-  assert.match(src, /欢迎来到本班课堂/, '每页顶部欢迎头');
-  assert.match(src, /class="sd-stats"/, '任务页 4 张统计卡');
-  assert.match(src, /class="sd-shortcuts"/, '任务页快捷入口');
-  assert.match(src, /class="sd-recent"/, '任务页最近任务');
-  assert.match(src, /sdPaintWelcome\(\)/, '欢迎头由 paintShell 渲染');
-  assert.match(src, /showTaskDetail/, '点「查看任务」展开完整任务卡');
+  assert.doesNotMatch(src, /今日自习任务|欢迎来到本班课堂/);
+  assert.match(src, /id="s-nav"/);
+  assert.match(src, /今日课堂/);
+  assert.match(src, /sd-flat-grid/);
+  assert.match(src, /studentCardHtml\(selected\)/);
 });
 
 test('任务页是固定展示框：字号由教师后台下发，查看/保存按钮已移除', () => {

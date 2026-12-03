@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>课堂小助手</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f0eef7">
+<meta name="theme-color" content="#f6f5fa">
 <!-- 标签页图标用「课」，配色和页内 .s-logo 那条蓝紫渐变一致。
      学生页原本没有 favicon 声明，浏览器会去请求仓库里不存在的 /favicon.ico，
      标签上只剩一个通用地球图标。内联 SVG 不用新增二进制文件，也不用进 sw 清单。 -->
@@ -165,28 +165,21 @@
 <link rel="stylesheet" href="css/student-workbench.css">
 <!-- 紫色外观覆盖层：必须排在 student-workbench.css 之后（同优先级后加载者胜） -->
 <link rel="stylesheet" href="css/student-purple.css">
-<!-- 课堂大屏设计稿（6 页）：必须排在 student-purple.css 之后 -->
+<!-- 平铺布局和功能页样式排在紫色主题之后 -->
 <link rel="stylesheet" href="css/student-dashboard.css">
 </head>
-<body class="stu-workbench">
-<!-- 手机上不显示这条（紫色设计稿没有独立标题栏，只有头像 + 问候）；
-     桌面 ≥1024px 它就是左侧栏顶部的品牌头。 -->
-<header class="stu-headwrap">
-  <div class="stu-top">
-    <div class="stu-logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.4C9.8 4.9 7 4.4 4 4.9v13.2c3-.5 5.8 0 8 1.5 2.2-1.5 5-2 8-1.5V4.9c-3-.5-5.8 0-8 1.5z"/><path d="M12 6.4v13.2"/></svg></div>
-    <h1 class="stu-title">课堂小助手</h1>
-  </div>
+<body class="stu-workbench stu-flat">
+<header class="sd-flat-header">
+  <button class="sd-flat-brand" type="button" id="sd-home" aria-label="课堂小助手，返回首页">
+    <span class="sd-flat-mark" aria-hidden="true"></span>课堂小助手
+  </button>
+  <nav class="sd-flat-nav" id="s-nav" aria-label="课堂小助手功能" hidden></nav>
+  <div class="sd-flat-tools" id="sd-tools"></div>
 </header>
-<div class="stu-topbar">
-  <div class="stu-avatar" id="stu-avatar" aria-hidden="true">学</div>
-  <div class="stu-greet">
-    <div class="stu-hi" id="stu-hi">课堂小助手</div>
-    <div class="stu-sub" id="stu-sub" style="display:none"></div>
-  </div>
-</div>
-<!-- 页签单独放，不塞进 #s-app：它要在手机上变成底部栏、桌面上变成左侧导航 -->
-<nav class="s-tabs" id="s-nav" aria-label="课堂小助手功能" hidden></nav>
-<main class="s-wrap" id="s-app"><div class="empty" role="status">加载中…</div></main>
+<main class="s-wrap" id="s-app">
+  <div class="sd-flat-intro" id="sd-intro"></div>
+  <div id="s-content"><div class="empty" role="status">加载中…</div></div>
+</main>
 <script type="module">
 import './js/editable-choices.js';
 /* 短链编码：有服务端时是 /s/<code>，从路径第二段取。
@@ -293,7 +286,7 @@ function clsName(grade, cls) {
   return c.startsWith(g) ? c : g + ' ' + c;
 }
 let data = null;
-let tab = null;   // 默认落到老师开放的第一个模块
+let tab = null;   // 没指定页签时显示平铺首页
 let availTabs = [];
 let cur = null;
 
@@ -330,13 +323,13 @@ function visibleTabs() {
 
 async function init() {
   try { data = await api(`/public/link/${code}`); }
-  catch (e) { $('#s-app').innerHTML = `<div class="card card-pad empty"><div class="em">${ICON.lock}</div>${esc(e.message)}</div>`; return; }
+  catch (e) { $('#s-content').innerHTML = `<div class="card card-pad empty"><div class="em">${ICON.lock}</div>${esc(e.message)}</div>`; return; }
   document.title = '课堂小助手';
   availTabs = visibleTabs();
-  /* 带 tab 的链接直接打开对应页签。通用链接优先打开有内容的模块。 */
   const wanted = new URLSearchParams(location.search).get('tab');
-  const landing = availTabs.find((id) => id !== 'selfstudy' || data.selfstudyTasks?.length);
-  tab = availTabs.includes(wanted) ? wanted : (landing || availTabs[0] || null);
+  tab = availTabs.includes(wanted) ? wanted : null;
+  cur = null;
+  activeTaskId = null;
   paint();
 }
 /* 课堂大屏设计稿：侧栏 6 项线性图标（与教师端小助手图标语言一致） */
@@ -359,24 +352,14 @@ const SD_ICON = {
 };
 const TAB_DEF = {
   selfstudy: { icon: SD_ICON.task, label: '任务' },
-  checkin: { icon: SD_ICON.check, label: '签到', dot: true },
+  checkin: { icon: SD_ICON.check, label: '签到' },
   material: { icon: SD_ICON.book, label: '教材' },
   roll: { icon: SD_ICON.check, label: '点名' },
   punish: { icon: SD_ICON.gift, label: '盲盒' },
   misconduct: { icon: SD_ICON.alert, label: '违纪' },
   bulletin: { icon: SD_ICON.chat, label: '留言板' },
 };
-let showTaskDetail = false;
-/* 欢迎头：每页一个紫色方块图标，日期按本机当天生成，不写死设计稿里的示例日期。 */
-const SD_WELCOME_ICON = {
-  selfstudy: SD_ICON.monitor,
-  material: SD_ICON.board,
-  roll: SD_ICON.check,
-  punish: SD_ICON.board,
-  misconduct: SD_ICON.board,
-  bulletin: SD_ICON.board,
-  checkin: SD_ICON.check,
-};
+let activeTaskId = null;
 function sdDateText() {
   const d = new Date();
   const week = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'][d.getDay()];
@@ -394,124 +377,129 @@ function sdToast(msg) {
   clearTimeout(el._t);
   el._t = setTimeout(() => el.remove(), 2200);
 }
-function goTab(id) {
-  if (!availTabs.includes(id)) return sdToast('老师还没开放这个功能');
-  tab = id; cur = null; showTaskDetail = false; paint();
+function goTab(id, { material = null, task = null } = {}) {
+  if (id !== null && !availTabs.includes(id)) return sdToast('老师还没开放这个功能');
+  tab = id;
+  cur = material;
+  activeTaskId = task;
+  paint();
+  window.scrollTo(0, 0);
+  $('#sd-page-title')?.focus({ preventScroll: true });
 }
-/* 搜索：跨任务 / 教材 / 留言做一次本地匹配，点结果直接跳到对应模块。 */
-function sdSearchItems(q) {
-  const kw = q.toLowerCase();
-  if (!kw) return [];
-  const out = [];
-  (data?.selfstudyTasks || []).forEach((t) => {
-    if (String(t.title || '').toLowerCase().includes(kw) || String(t.content || '').toLowerCase().includes(kw))
-      out.push({ kind: '任务', label: t.title || '今日任务', tab: 'selfstudy' });
-  });
-  (data?.materials || []).forEach((m) => {
-    if (String(m.title || '').toLowerCase().includes(kw))
-      out.push({ kind: '教材', label: m.title, tab: 'material', mat: m.id });
-  });
-  (data?.bulletin || []).forEach((b) => {
-    if (String(b.reply || '').toLowerCase().includes(kw))
-      out.push({ kind: '留言', label: String(b.reply).slice(0, 24), tab: 'bulletin' });
-  });
-  return out.slice(0, 8);
+function visibleTasks() {
+  const cls = myClass();
+  return (data.selfstudyTasks || []).filter((t) => t.class_scope === 'all' || t.class_label === cls);
 }
-function sdPaintWelcome() {
-  const topbar = document.querySelector('.stu-topbar');
-  if (!topbar) return;
-  const withTools = tab === 'selfstudy';
-  topbar.innerHTML = `<div class="sd-welcome">
-    <div class="sd-wico">${SD_WELCOME_ICON[tab] || SD_ICON.monitor}</div>
-    <div class="sd-wtxt"><h1>欢迎来到本班课堂</h1><p>${sdDateText()} · 班级课堂大屏</p></div>
-    ${withTools ? `<div class="sd-wtools">
-      <div class="sd-search">${SD_ICON.search}<input id="sd-search-input" type="text" autocomplete="off" placeholder="搜索任务、教材或留言..." aria-label="搜索任务、教材或留言"><div id="sd-search-pop"></div></div>
-      <div class="sd-bell-wrap"><button type="button" class="sd-bell" id="sd-bell" aria-label="通知">${SD_ICON.bell}</button><div id="sd-bell-pop"></div></div>
-    </div>` : ''}
-  </div>`;
-  if (!withTools) return;
-  const input = document.getElementById('sd-search-input');
-  const pop = document.getElementById('sd-search-pop');
-  const closePop = () => { pop.innerHTML = ''; };
+function recentReplies(entries = data.bulletin) {
+  return (Array.isArray(entries) ? entries : []).filter((item) => item.reply)
+    .sort((a, b) => String(b.replied_at || '').localeCompare(String(a.replied_at || '')));
+}
+function sdSearchItems(query) {
+  const kw = query.toLowerCase();
+  const matches = (value) => String(value || '').toLowerCase().includes(kw);
+  const items = [];
+  if (availTabs.includes('selfstudy')) {
+    visibleTasks().filter((t) => matches(t.title) || matches(t.content)).forEach((t) =>
+      items.push({ label: t.title || '自习任务', tab: 'selfstudy', task: t.id }));
+  }
+  if (availTabs.includes('material')) {
+    (data.materials || []).filter((m) => matches(m.title)).forEach((m) =>
+      items.push({ label: m.title, tab: 'material', material: m.id }));
+  }
+  if (availTabs.includes('bulletin')) {
+    recentReplies().filter((r) => matches(r.reply)).forEach((r) =>
+      items.push({ label: String(r.reply).slice(0, 40), tab: 'bulletin' }));
+  }
+  return items.slice(0, 8);
+}
+function paintTools() {
+  const tools = $('#sd-tools');
+  if (!availTabs.length) { tools.innerHTML = ''; return; }
+  tools.innerHTML = '<details class="sd-flat-tool"><summary aria-label="搜索">' + SD_ICON.search + '</summary>'
+    + '<div class="sd-pop"><div class="sd-search">' + SD_ICON.search
+    + '<input id="sd-search-input" type="search" autocomplete="off" placeholder="搜索任务、教材或留言" aria-label="搜索任务、教材或留言"></div>'
+    + '<div id="sd-search-pop"></div></div></details>'
+    + '<details class="sd-flat-tool"><summary id="sd-bell" aria-label="通知">' + SD_ICON.bell
+    + '</summary><div class="sd-pop" id="sd-bell-pop"></div></details>';
+  const [search, notices] = tools.querySelectorAll('details');
+  const input = $('#sd-search-input');
+  const searchResults = $('#sd-search-pop');
+  function listResults(target, items, empty) {
+    target.innerHTML = items.length ? items.map((item, index) =>
+      '<button type="button" data-result="' + index + '">' + esc(item.label) + '</button>').join('')
+      : '<div class="sd-pop-empty">' + empty + '</div>';
+    target.onclick = (event) => {
+      const button = event.target.closest('[data-result]');
+      if (!button) return;
+      const item = items[Number(button.dataset.result)];
+      goTab(item.tab, item);
+    };
+  }
+  search.ontoggle = () => {
+    if (!search.open) return;
+    notices.open = false;
+    input.focus();
+  };
   input.oninput = () => {
     const text = input.value.trim();
-    const items = sdSearchItems(text);
-    if (!text) return closePop();
-    pop.className = 'sd-pop search-pop';
-    pop.innerHTML = items.length
-      ? items.map((x, i) => `<button type="button" data-i="${i}">${esc(x.label)}<span class="sd-pop-kind">${x.kind}</span></button>`).join('')
-      : '<div class="sd-pop-empty">没有找到相关内容</div>';
-    pop.querySelectorAll('[data-i]').forEach((b) => {
-      b.onclick = () => {
-        const it = items[Number(b.dataset.i)];
-        closePop(); input.value = '';
-        if (it.tab === 'material' && it.mat !== undefined) { cur = it.mat; goTab('material'); return; }
-        if (it.tab === 'selfstudy') { goTab('selfstudy'); showTaskDetail = true; paint(); return; }
-        goTab(it.tab);
-      };
-    });
+    if (!text) { searchResults.innerHTML = ''; return; }
+    listResults(searchResults, sdSearchItems(text), '没有找到相关内容');
   };
-  input.onblur = () => setTimeout(closePop, 180);
-  const bell = document.getElementById('sd-bell');
-  const bpop = document.getElementById('sd-bell-pop');
-  bell.onclick = () => {
-    if (bpop.innerHTML) { bpop.innerHTML = ''; return; }
+  notices.ontoggle = () => {
+    if (!notices.open) return;
+    search.open = false;
     const notes = [];
-    if (data?.roll?.length) notes.push('老师发起了课堂签到，到「点名」即可签到');
-    (data?.selfstudyTasks || []).slice(0, 2).forEach((t) => notes.push(`任务：${t.title || '今日任务'}`));
-    (data?.bulletin || []).slice(0, 2).forEach((b) => notes.push(`教师回复：${String(b.reply || '').slice(0, 22)}`));
-    bpop.className = 'sd-pop';
-    bpop.innerHTML = notes.length
-      ? notes.map((n) => `<button type="button" data-note="1">${esc(n)}</button>`).join('')
-      : '<div class="sd-pop-empty">暂时没有新消息</div>';
-    bpop.querySelectorAll('[data-note]').forEach((b) => { b.onclick = () => { bpop.innerHTML = ''; goTab(data?.roll?.length ? 'checkin' : 'selfstudy'); }; });
+    if (availTabs.includes('checkin')) notes.push({ label: '老师发起了课堂签到', tab: 'checkin' });
+    if (availTabs.includes('selfstudy')) {
+      visibleTasks().slice(0, 2).forEach((t) =>
+        notes.push({ label: '任务：' + (t.title || '自习任务'), tab: 'selfstudy', task: t.id }));
+    }
+    if (availTabs.includes('bulletin')) {
+      recentReplies().slice(0, 2).forEach((r) =>
+        notes.push({ label: '教师回复：' + String(r.reply).slice(0, 40), tab: 'bulletin' }));
+    }
+    listResults($('#sd-bell-pop'), notes, '暂时没有新消息');
+  };
+  tools.onkeydown = (event) => {
+    if (event.key !== 'Escape') return;
+    const open = tools.querySelector('details[open]');
+    if (!open) return;
+    open.open = false;
+    open.querySelector('summary').focus();
   };
 }
-/* 页头换成设计稿的「欢迎来到本班课堂」；学生姓名/班级仍由 recall() / myClass()
-   在签到、盲盒留痕等业务逻辑里使用，只是不再占着页头位置。 */
-function paintShell() {
-  sdPaintWelcome();
-}
-
 function paintNav() {
-  const nav = document.getElementById('s-nav');
-  if (!nav) return;
-  /* 签到是随场次出现的临时入口，不占设计稿的 6 项侧栏；
-     有进行中签到时由任务页 / 点名页的提示卡进入，功能不丢。 */
-  const shown = availTabs.filter((t) => t !== 'checkin');
-  if (!shown.length) {
-    nav.hidden = true;
-    nav.innerHTML = '';
-    return;
-  }
-  nav.innerHTML = shown.map((t) => {
-    const d = TAB_DEF[t];
-    const on = tab === t || (tab === 'checkin' && t === 'roll');
-    return `<button type="button" data-t="${t}" class="${on ? 'on' : ''}" aria-pressed="${on}">${d.icon} ${d.label}${d.dot ? ' <span class="s-dot"></span>' : ''}</button>`;
+  const nav = $('#s-nav');
+  const order = ['selfstudy', 'roll', 'checkin', 'material', 'bulletin', 'punish', 'misconduct'];
+  const shown = order.filter((id) => availTabs.includes(id) && (id !== 'checkin' || !availTabs.includes('roll')));
+  nav.hidden = !shown.length;
+  nav.innerHTML = shown.map((id) => {
+    const on = (tab || shown[0]) === id || (tab === 'checkin' && id === 'roll');
+    return '<button type="button" data-t="' + id + '"' + (on ? ' aria-current="page"' : '') + '>'
+      + TAB_DEF[id].icon + ' ' + TAB_DEF[id].label + '</button>';
   }).join('');
-  nav.hidden = false;
-  nav.querySelectorAll('[data-t]').forEach((b) => {
-    b.onclick = () => goTab(b.dataset.t);
+  nav.querySelectorAll('[data-t]').forEach((button) => {
+    button.onclick = () => goTab(button.dataset.t);
   });
 }
-
 function paint() {
-  paintShell();
+  if (tab !== null && !availTabs.includes(tab)) tab = null;
+  paintNav();
+  paintTools();
+  const heading = tab ? TAB_DEF[tab].label : '今日课堂';
+  $('#sd-intro').innerHTML = '<h1 id="sd-page-title" tabindex="-1">' + heading + '</h1>'
+    + (tab ? '<button type="button" class="sd-flat-link" id="sd-back-home">‹ 返回首页</button>'
+      : '<p class="sd-flat-date">' + SD_ICON.check + '<time datetime="' + todayStr() + '">' + sdDateText() + '</time></p>');
+  const back = $('#sd-back-home');
+  if (back) back.onclick = () => goTab(null);
+  const content = $('#s-content');
   if (!availTabs.length) {
-    paintNav();
-    $('#s-app').innerHTML = `<div class="card card-pad">
-      <div class="stu-empty" style="margin:40px auto 10px">
-        <b style="font-size:19px">正在来的路上</b>
-        <div class="tiny muted" style="margin-top:8px">老师还没开放内容，稍后再来看看</div>
-      </div>
-    </div>`;
+    content.innerHTML = '<div class="card card-pad empty" role="status">老师还没开放内容，稍后再来看看</div>';
     return;
   }
-  if (!availTabs.includes(tab)) tab = availTabs[0];
-  paintNav();
-  /* #s-body 每次重画，各 paint* 里都用 $('#s-body') 取，所以这里保留这层壳 */
-  $('#s-app').innerHTML = '<div id="s-body"></div>';
-  $('#s-app').classList.toggle('sd-deco-page', ['punish', 'misconduct', 'bulletin'].includes(tab));
+  // 更换节点可以让尚未完成的教材请求识别出旧视图已离开。
+  content.innerHTML = '<div id="s-body"></div>';
+  if (tab === null) paintOverview();
   if (tab === 'selfstudy') paintSelfstudy();
   if (tab === 'checkin') paintCheckin();
   if (tab === 'material') paintMaterials();
@@ -520,6 +508,8 @@ function paint() {
   if (tab === 'misconduct') paintMisconduct();
   if (tab === 'bulletin') paintBulletin();
 }
+$('#sd-home').querySelector('.sd-flat-mark').innerHTML = SD_ICON.monitor;
+$('#sd-home').onclick = () => { if (data) goTab(null); };
 
 /* ---------- 自习任务：与教材、点名一致的普通卡片 ---------- */
 function taskLines(t) {
@@ -554,103 +544,133 @@ function studentCardHtml(t) {
   </div>`;
 }
 function sdTaskDeadline(t) {
-  return [t.date, t.deadline_time || t.end_time || t.period].filter(Boolean).join(' ');
+  const day = t.date === todayStr() ? '今天' : t.date;
+  return [day, t.deadline_time || t.end_time || t.period].filter(Boolean).join(' ');
 }
-/* 任务页 = 设计稿的课堂大屏首页：4 张统计卡 + 当前任务 + 快捷入口 / 最近任务。
-   所有数字都取自 /public/link 下发的真实数据，不写死设计稿里的示意值。
-   点「查看任务」才展开旧版完整任务卡（正文、图片、教师指定字号都保留）。 */
+function flatAction(id, label, { primary = false, task } = {}) {
+  const style = primary ? 'sd-flat-action' : 'sd-flat-link';
+  return '<button type="button" class="' + style + '" data-flat-tab="' + id + '"'
+    + (task != null ? ' data-task="' + esc(task) + '"' : '') + '>' + label + ' ' + SD_ICON.arrow + '</button>';
+}
+function flatTile(id, title, body, action = '', badge = '') {
+  return '<section class="sd-flat-tile sd-flat-' + id + '" aria-labelledby="sd-tile-' + id + '">'
+    + '<div class="sd-flat-tile-head"><div><span class="sd-flat-icon">' + TAB_DEF[id].icon + '</span>'
+    + '<h2 id="sd-tile-' + id + '">' + title + '</h2></div>' + badge + '</div>'
+    + body + (action ? '<div class="sd-flat-footer">' + action + '</div>' : '') + '</section>';
+}
+function flatRow(id, label, meta, icon = '', attrs = '') {
+  return '<button type="button" class="sd-flat-row" data-flat-tab="' + id + '"' + attrs + '>'
+    + (icon ? '<span class="sd-flat-icon">' + icon + '</span>' : '')
+    + '<span class="sd-flat-row-copy"><b>' + esc(label) + '</b>'
+    + (meta ? '<small>' + esc(meta) + '</small>' : '') + '</span>' + SD_ICON.arrow + '</button>';
+}
+function bindFlatRoutes(root) {
+  root.querySelectorAll('[data-flat-tab]').forEach((button) => {
+    button.onclick = () => goTab(button.dataset.flatTab, { material: button.dataset.material, task: button.dataset.task });
+  });
+}
+function paintOverview() {
+  const tiles = [];
+  if (availTabs.includes('selfstudy')) {
+    const task = visibleTasks()[0];
+    const deadline = task && sdTaskDeadline(task);
+    const description = task && taskLines(task)[0];
+    tiles.push(flatTile('selfstudy', '自习任务',
+      task ? '<h3>' + esc(task.title || '自习任务') + '</h3>'
+        + (description ? '<p class="sd-flat-task-copy">' + esc(description) + '</p>' : '')
+        + (deadline ? '<p class="sd-flat-meta">' + esc(deadline) + ' 截止</p>' : '')
+        : '<p class="sd-flat-meta">老师还没有发布任务</p>',
+      task ? flatAction('selfstudy', '查看任务', { primary: true, task: task.id }) : '',
+      task ? '<span class="sd-flat-status">已发布</span>' : ''));
+  }
+  if (availTabs.includes('roll') || availTabs.includes('checkin')) {
+    const session = data.roll?.[0];
+    const period = session?.period_no ? '第 ' + session.period_no + ' 节' : '';
+    tiles.push(flatTile('roll', '课堂点名',
+      session
+        ? '<h3>' + esc(session.subject ? session.subject + '课签到' : '课堂签到') + '</h3>'
+          + (period ? '<p class="sd-flat-meta">' + esc(period) + '</p>' : '')
+          + '<p class="sd-flat-status">签到进行中</p>'
+        : '<p class="sd-flat-meta">当前没有进行中的签到</p>',
+      session
+        ? flatAction('checkin', '去签到', { primary: true })
+          + (availTabs.includes('roll') ? flatAction('roll', '打开点名') : '')
+        : flatAction('roll', '打开点名')));
+  }
+  if (availTabs.includes('material')) {
+    const mats = (data.materials || []).slice(0, 2);
+    const list = mats.map((m) => {
+      const locked = m.locked && !passcodeFor(m.id);
+      return flatRow('material', m.title || '教材', locked ? '需要口令' : m.descr,
+        locked ? ICON.lockSm : SD_ICON.doc, ' data-material="' + esc(m.id) + '"');
+    }).join('');
+    tiles.push(flatTile('material', '课堂教材',
+      list ? '<div class="sd-flat-list">' + list + '</div>' : '<p class="sd-flat-meta">老师还没有上传资料</p>',
+      mats.length ? flatAction('material', '查看全部教材') : ''));
+  }
+  if (availTabs.includes('bulletin')) {
+    const reply = recentReplies()[0];
+    const when = reply?.replied_at ? new Date(reply.replied_at).toLocaleString('zh-CN', { hour12: false }) : '';
+    tiles.push(flatTile('bulletin', '留言板',
+      reply ? flatRow('bulletin', reply.reply, ['教师回复', when].filter(Boolean).join(' · '))
+        : '<p class="sd-flat-meta">暂无教师回复</p>',
+      flatAction('bulletin', '写留言')));
+  }
+  if (availTabs.includes('punish')) {
+    const count = (data.punishments || []).length;
+    tiles.push(flatTile('punish', '课堂盲盒',
+      '<h3>今日课堂互动</h3><p class="sd-flat-meta">' + (count ? '可以参与抽取' : '老师还没设置任务') + '</p>',
+      flatAction('punish', '查看盲盒')));
+  }
+  if (availTabs.includes('misconduct')) {
+    const count = (data.misconduct || []).length;
+    tiles.push(flatTile('misconduct', '违纪记录',
+      '<p class="sd-flat-meta">选择年级和班级后登记课堂记录。</p>',
+      flatAction('misconduct', '违纪登记'), '<span class="sd-flat-badge">' + count + ' 条记录</span>'));
+  }
+  const body = $('#s-body');
+  body.innerHTML = '<div class="sd-flat-grid">' + tiles.join('') + '</div>';
+  bindFlatRoutes(body);
+}
 function paintSelfstudy() {
-  const all = data.selfstudyTasks || [];
-  const mine = all.filter((t) => t.class_scope === 'all' || t.class_label === myClass());
-  const t = mine[0];
-  if (showTaskDetail) {
-    $('#s-body').innerHTML = `<button type="button" class="sd-detail-back" id="sd-back">‹ 返回概览</button>`
-      + (t ? studentCardHtml(t) : `<div class="card card-pad"><div class="sd-empty-line">老师还没有发布任务</div></div>`);
-    const back = $('#sd-back');
-    if (back) back.onclick = () => { showTaskDetail = false; paint(); };
+  const tasks = visibleTasks();
+  const selected = tasks.find((task) => String(task.id) === String(activeTaskId));
+  const body = $('#s-body');
+  if (selected) {
+    body.innerHTML = '<button type="button" class="sd-flat-link" id="sd-back-tasks">‹ 返回任务列表</button>'
+      + studentCardHtml(selected);
+    $('#sd-back-tasks').onclick = () => goTab('selfstudy');
     return;
   }
-  const stats = [
-    { label: '待完成任务', num: mine.length, ico: SD_ICON.task },
-    { label: '已完成', num: 0, ico: SD_ICON.done },
-    { label: '违纪记录', num: (data.misconduct || []).length, ico: SD_ICON.alert, warn: true },
-    { label: '新留言', num: (data.bulletin || []).length, ico: SD_ICON.chat },
-  ];
-  const deadline = t ? sdTaskDeadline(t) : '';
-  const desc = t ? String(t.content || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean)[0] || '' : '';
-  const shortcuts = [
-    { id: 'material', label: '教材', sub: '查看课程教材', ico: SD_ICON.book, cls: 'sd-sc-purple' },
-    { id: 'roll', label: '点名', sub: '课堂签到考勤', ico: SD_ICON.check, cls: 'sd-sc-green' },
-    { id: 'punish', label: '盲盒', sub: '抽取课堂惊喜', ico: SD_ICON.gift, cls: 'sd-sc-pink' },
-    { id: 'bulletin', label: '留言板', sub: '查看同学留言', ico: SD_ICON.chat, cls: 'sd-sc-violet' },
-  ];
-  const recent = mine.slice(0, 3);
-  const checkin = (data.roll || []).length
-    ? `<div class="sd-panel" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
-        <div style="flex:1;min-width:180px"><b style="font-size:14px;color:var(--sd-ink)">老师正在点名签到</b>
-        <div class="tiny muted" style="margin-top:4px">现在可以提交你的到课情况</div></div>
-        <button type="button" class="sd-main-btn" id="sd-checkin">去签到 ${SD_ICON.arrow}</button></div>`
-    : '';
-  $('#s-body').innerHTML = `<div class="sd-dash">
-    <div class="sd-stats">${stats.map((s) => `<div class="sd-stat${s.warn ? ' warn' : ''}">
-      <div class="sd-stat-label">${s.label}</div><div class="sd-stat-num">${s.num}</div>
-      <div class="sd-stat-ico">${s.ico}</div></div>`).join('')}</div>
-    ${checkin}
-    <div class="sd-main-task">
-      <div class="sd-main-left">
-        <div class="sd-main-top"><span class="sd-tag">课堂自习</span>
-          ${deadline ? `<span class="sd-deadline">截止 ${esc(deadline)}</span>` : ''}</div>
-        <h2 class="sd-main-title">${t ? esc(t.title || '今日任务') : '暂无任务'}</h2>
-        <p class="sd-main-desc">${t ? esc(desc) : '老师发布任务后会自动出现在这里'}</p>
-        <div class="sd-main-meta">
-          <span>${SD_ICON.people} 教师：${t ? esc(t.creator || '老师') : '—'}</span>
-          <span>${SD_ICON.task} 类型：课堂自习</span>
-          <span>${SD_ICON.done} 状态：<b class="sd-state">${t ? '进行中' : '待发布'}</b></span>
-        </div>
-      </div>
-      <button type="button" class="sd-main-btn" id="sd-view-task" ${t ? '' : 'disabled style="opacity:.55"'}>查看任务 ${SD_ICON.arrow}</button>
-    </div>
-    <div class="sd-cols">
-      <section class="sd-panel">
-        <div class="sd-panel-head"><h2>快捷入口</h2></div>
-        <div class="sd-shortcuts">${shortcuts.map((s) => `<button type="button" class="sd-shortcut" data-go="${s.id}">
-          <span class="sd-shortcut-ico ${s.cls}">${s.ico}</span><b>${s.label}</b><small>${s.sub}</small></button>`).join('')}</div>
-      </section>
-      <section class="sd-panel">
-        <div class="sd-panel-head"><h2>最近任务</h2><button type="button" class="sd-link" id="sd-all-tasks">查看全部 ›</button></div>
-        <div class="sd-recent">${recent.length ? recent.map((x) => `<div class="sd-recent-item">
-          <span class="sd-recent-ico">${SD_ICON.doc}</span>
-          <div class="sd-recent-txt"><b>${esc(x.title || '今日任务')}</b>
-            <small>教师：${esc(x.creator || '老师')}　截止：${esc(sdTaskDeadline(x))}</small></div>
-          <span class="sd-recent-state"><i></i> 进行中</span></div>`).join('')
-          : '<div class="sd-empty-line">更多任务发布后会出现在这里</div>'}</div>
-      </section>
-    </div>
-  </div>`;
-  const view = $('#sd-view-task');
-  if (view && t) view.onclick = () => { showTaskDetail = true; paint(); };
-  const allBtn = $('#sd-all-tasks');
-  if (allBtn && t) allBtn.onclick = () => { showTaskDetail = true; paint(); };
-  const ck = $('#sd-checkin');
-  if (ck) ck.onclick = () => goTab('checkin');
-  document.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => goTab(b.dataset.go); });
+  body.innerHTML = '<div class="card card-pad">'
+    + (tasks.length ? tasks.map((task) =>
+      flatRow('selfstudy', task.title || '自习任务', sdTaskDeadline(task), SD_ICON.doc, ' data-task="' + esc(task.id) + '"')).join('')
+      : '<p class="sd-flat-meta">老师还没有发布任务</p>')
+    + '</div>';
+  bindFlatRoutes(body);
 }
-/* 学生端 60 秒轮询一次：任务、模块开关或展示配置有变化才重绘，避免大屏上闪白 */
+
+/* 有变化才重绘首页或任务详情，避免覆盖正在填写的表单。 */
 setInterval(async () => {
+  if (!data) return;
   try {
     replaceMemFromDisk();
-    const d = await api(`/public/link/${code}`);
-    const before = JSON.stringify(data?.selfstudyTasks || []);
-    const after = JSON.stringify(d.selfstudyTasks || []);
-    const beforeDisplay = JSON.stringify(data?.link?.display || {});
-    const afterDisplay = JSON.stringify(d.link?.display || {});
-    if (data) { data.selfstudyTasks = d.selfstudyTasks || []; if (d.link) data.link = d.link; }
-    const next = visibleTabs();
-    if (!next.includes('selfstudy')) $('.stu-modal')?.remove();
-    const tabsChanged = next.join(',') !== availTabs.join(',');
-    availTabs = next;
-    if (tabsChanged) paint();
-    else if ((before !== after || beforeDisplay !== afterDisplay) && tab === 'selfstudy') paint();
+    const next = await api('/public/link/' + code);
+    const changed = (key) => JSON.stringify(data[key] || []) !== JSON.stringify(next[key] || []);
+    const tasksChanged = changed('selfstudyTasks');
+    const beforeDisplay = JSON.stringify(data.link?.display || {});
+    const afterDisplay = JSON.stringify(next.link?.display || {});
+    const overviewChanged = tasksChanged || ['roll', 'materials', 'bulletin', 'punishments', 'misconduct'].some(changed);
+    const beforeTabs = availTabs.join(',');
+    data = next;
+    availTabs = visibleTabs();
+    const tabsChanged = beforeTabs !== availTabs.join(',');
+    if ((tab !== null && !availTabs.includes(tab)) || (tab === null && tabsChanged)) paint();
+    else {
+      if (tabsChanged) paintNav();
+      if (tab === null && availTabs.length && overviewChanged) paintOverview();
+      if (tab === 'selfstudy' && (tasksChanged || beforeDisplay !== afterDisplay)) paintSelfstudy();
+    }
   } catch {}
 }, 60000);
 /* ---------- 签到：学生点一下，老师端实时看到 ---------- */
@@ -1539,8 +1559,7 @@ function paintBulletin() {
   const tip = (msg, bad) => { const el = $('#bl-tip') || status; if (!el || !el.isConnected) return; el.textContent = msg; el.style.color = bad ? 'var(--red)' : 'var(--green)'; };
   const repliesBox = $('#bl-replies');
   const paintReplies = (entries) => {
-    const replies = (Array.isArray(entries) ? entries : []).filter((item) => item.reply)
-      .sort((a, b) => String(b.replied_at || '').localeCompare(String(a.replied_at || '')));
+    const replies = recentReplies(entries);
     repliesBox.innerHTML = replies.length ? replies.map((item) => `
       <article class="stu-reply">
         <div class="tiny muted">${esc(clsName(item.grade, item.class_name))} ${esc(item.replied_at ? new Date(item.replied_at).toLocaleString('zh-CN', { hour12: false }) : '')}</div>
