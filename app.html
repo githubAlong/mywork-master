@@ -189,6 +189,8 @@
     window.addEventListener('wb:booted', function () {
       clearTimeout(t1);
       clearTimeout(t2);
+      /* 本次新版本已正常启动，清掉防循环标记，下次再部署时才能再次自动刷新生效。 */
+      try { sessionStorage.removeItem('wb_sw_controller_reloaded'); } catch (e) {}
     });
     t1 = setTimeout(function () {
       if (!rendered()) box('正在加载…', false);

@@ -31,7 +31,7 @@
 
 /* 版本号改动 = 全量换缓存。
    每次发布只要改这里一个地方，activate 会把旧缓存整个删掉。 */
-const CACHE = 'wb-v459-research-all-editable';
+const CACHE = 'wb-v460-fast-sw-update';
 
 /* 【只列真实存在的文件】
    这份清单必须和 index.html 及 js/ 目录的实际内容对得上。
@@ -183,7 +183,7 @@ async function warmShell() {
     await Promise.all(SHELL.map(async (rel) => {
       try {
         const url = new URL(rel, self.registration.scope).href;
-        const response = await fetch(url, { cache: 'reload' });
+        const response = await fetch(url, { cache: 'no-cache' });
         if (!response || !response.ok) return;
         await cache.put(new Request(url), response.clone());
         warmed += 1;
@@ -466,9 +466,9 @@ self.addEventListener('fetch', (e) => {
     const cached = await caches.match(e.request);
     if (cached) return cached;
     try {
-      /* 缓存未命中时绕过浏览器 HTTP 缓存：否则套着旧 max-age 的 JS 会被
-         原样写进新版本的 CACHE，发布后还继续跑旧脚本。 */
-      const response = await fetch(e.request, { cache: 'reload' });
+      /* 缓存未命中时用 no-cache 做条件校验（ETag/If-Modified-Since）：
+         改过的文件拿 200 最新版，未改的文件直接 304 复用本地磁盘缓存，不再每次发布把近百个模块全量重下。 */
+      const response = await fetch(e.request, { cache: 'no-cache' });
       if (response.ok) {
         const cache = await caches.open(CACHE);
         await cache.put(e.request, response.clone());
