@@ -101,6 +101,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
   /* 查看周期：日 = 当天逐节录入；月 / 年 = 每人一行累计、只读回看，六张表共用同一个开关。
      汇总表例外：它的「按月」一直是可编辑可生成的月快照，只有「按年」退成只读累计。 */
   let viewPeriod = 'day', summaryMonth = date.slice(0,7), viewYear = date.slice(0,4);
+  const viewPeriodFieldIds = {day:'aprd-date',month:'aprd-summary-month',year:'aprd-view-year'};
   let monthly = null, rangeState = null;
   const summaryDrafts = new Map();
   const isMonthlySummary = type => type==='summary' && viewPeriod==='month';
@@ -2248,17 +2249,20 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       : isTabEditing
         ? '<button type="button" class="aprd-op" data-'+tab+'-cancel>取消</button><button type="button" class="primary aprd-edit-main" data-'+tab+'-confirm>✓ 完成编辑</button>'
         : '<button type="button" class="primary aprd-edit-main" data-'+tab+'-edit-toggle'+(locked?' disabled':'')+'>✎ 编辑</button>';
-    const showTimeRow = !isRoster && (tab!=='summary' || byMonth || byYear);
-    const timeRowHtml = showTimeRow ? '<div class="aprd-time-row">'
-      +(byMonth?'<label>月份 <input type="month" id="aprd-summary-month" value="'+summaryMonth+'"></label>'
-      :byYear?'<label>年份 <input type="number" id="aprd-view-year" min="2000" max="2199" step="1" value="'+viewYear+'"></label>'
-      :'<label>日期 <input type="date" id="aprd-date" value="'+date+'"></label>'
-      +'<label>节次 <select id="aprd-period"><option value="0" '+(period===0?'selected':'')+'>全天</option>'+periodItems.map(p=>'<option value="'+p.no+'" '+(p.no===period?'selected':'')+'>'+esc(p.label)+'</option>').join('')+'</select></label>'
+    const isSummary = tab==='summary';
+    const viewPeriodLabel = byMonth?'月份':byYear?'年份':'日期';
+    const viewPeriodValue = byMonth?summaryMonth:byYear?viewYear:date;
+    const viewPeriodType = byMonth?'month':byYear?'number':'date';
+    const periodFieldHtml = '<label>'+viewPeriodLabel+' <input type="'+viewPeriodType
+      +'" id="'+viewPeriodFieldIds[viewPeriod]+'" value="'+viewPeriodValue+'"'
+      +(byYear?' min="2000" max="2199" step="1"':'')+'></label>';
+    const timeRowHtml = isRoster || isSummary ? '' : '<div class="aprd-time-row">'
+      +periodFieldHtml+(byMonth||byYear?'':'<label>节次 <select id="aprd-period"><option value="0" '+(period===0?'selected':'')+'>全天</option>'+periodItems.map(p=>'<option value="'+p.no+'" '+(p.no===period?'selected':'')+'>'+esc(p.label)+'</option>').join('')+'</select></label>'
       +'<label>时段 <span class="aprd-time-range">'
       +'<input class="aprd-hhmm" type="text" id="aprd-start" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="08:00" title="24 小时制，如 08:00" value="'+periodRange[0]+'">'
       +'<span class="aprd-time-sep">—</span>'
       +'<input class="aprd-hhmm" type="text" id="aprd-end" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="18:35" title="24 小时制，如 18:35" value="'+periodRange[1]+'">'
-      +'</span></label>')+'</div>' : '';
+      +'</span></label>')+'</div>';
     const workHint = canWrite
       ? '<span class="aprd-work-hint is-edit">编辑模式已开启，完成后可点击「完成编辑」'+(isRoster?'':'或「确认生成」')+'</span>'
       : rangeView
@@ -2270,8 +2274,19 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       : byYear ? (viewYear + '年 累计汇总')
       : (date + ' ' + periodLabel + '明细');
     const periodSegHtml = isRoster ? '' : '<div class="aprd-period-seg" role="group" aria-label="切换查看周期">'
-      +[['day','按日'],['month','按月'],['year','按年']].map(([v,l])=>'<button type="button" data-view-period="'+v+'" class="'+(viewPeriod===v?'on':'')+'">'+l+'</button>').join('')
+      +[['day','按日'],['month','按月'],['year','按年']].map(([v,l])=>'<button type="button" data-view-period="'+v
+        +'" class="'+(viewPeriod===v?'on':'')+'" aria-pressed="'+(viewPeriod===v)+'">'+l+'</button>').join('')
       +'</div>';
+    const summaryPeriodFieldHtml = isSummary && byYear
+      ? '<label>年份 <select id="'+viewPeriodFieldIds.year+'">'
+        +options(Array.from({length:200},(_,index)=>{
+          const year=String(2000+index);
+          return [year,year];
+        }),viewYear)+'</select></label>'
+      : periodFieldHtml;
+    const panelPeriodHtml = isSummary
+      ? '<div class="aprd-summary-period">'+periodSegHtml+summaryPeriodFieldHtml+'</div>'
+      : periodSegHtml;
     root.innerHTML='<div class="attendance-prd aprd-unified">'
       +'<header class="aprd-head"><div class="aprd-head-title"><h2>'+(isRoster?'教师花名册':'考勤管理')+'</h2><p>'+(isRoster?'默认只读查看，点击「编辑」即可添加、修改或删除教师':'各类考勤表共用一份教师花名册')+'</p></div>'
       +'<span class="aprd-live"><i></i>'+(isTabEditing?'编辑模式':'只读查看')+'</span></header>'
@@ -2301,7 +2316,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       +(isRoster?'':'<div class="aprd-work-right">'+generateButtonHtml(!canWrite||!grade)+'</div>')
       +'</div></section>'
       +'<section class="aprd-panel'+(isRoster?' aprd-roster-panel':' aprd-top-edit-panel')+(isTabEditing?' is-editing':' is-readonly')+'" aria-labelledby="aprd-table-title">'
-      +'<div class="aprd-panel-head"><h3 id="aprd-table-title">'+esc(panelTitle)+'</h3>'+periodSegHtml+'</div>'
+      +'<div class="aprd-panel-head"><h3 id="aprd-table-title">'+esc(panelTitle)+'</h3>'+panelPeriodHtml+'</div>'
       +'<nav class="aprd-tabs aprd-tabs-hidden" hidden aria-hidden="true">'+TABS.map(([id,label])=>'<button data-tab="'+id+'" class="'+(tab===id?'on':'')+'">'+label+'</button>').join('')+'</nav>'
       +batch+content+'</section>'
       +'<footer class="aprd-maintenance"><a href="#/attendance/organization">基础库</a></footer></div></div>';
@@ -2393,7 +2408,16 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       if(viewPeriod!=='day'){editingSheet='';topEditTab='';seatEditSnapshot=null;}
       await refreshView();
     };
-    root.querySelectorAll('[data-view-period]').forEach(btn=>btn.onclick=()=>switchViewPeriod(btn.dataset.viewPeriod));
+    root.querySelectorAll('[data-view-period]').forEach(btn=>btn.onclick=async()=>{
+      if(busy||generating)return;
+      const target=btn.dataset.viewPeriod;
+      if(target!==viewPeriod)await switchViewPeriod(target);
+      if(tab!=='summary' || viewPeriod!==target)return;
+      const field=root.querySelector('#'+viewPeriodFieldIds[target]);
+      field?.focus();
+      try { field?.showPicker?.(); }
+      catch { /* The focused field still works if the browser blocks the native picker. */ }
+    });
     const viewPeriodInput=root.querySelector('#aprd-view-period');
     if(viewPeriodInput)viewPeriodInput.onchange=async e=>{
       const next=e.target.value;

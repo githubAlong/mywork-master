@@ -20,7 +20,8 @@ class Element {
     }
   }
   addEventListener(type,handler) { this.handlers[type]=handler; }
-  focus() {}
+  focus() { this.focused=true; }
+  showPicker() { this.pickerOpened=true; }
   setSelectionRange() {}
   async click() {
     await (this.onclick||this.handlers.click)?.({currentTarget:this,target:this});
@@ -71,12 +72,13 @@ async function setup(options={}) {
     {id:'2',name:'王老师',subject:'数学',grade:'高一',active:1}];
   /* 课表 fixture 供「时段取自当天课表」的用例使用，默认不给课表数据。 */
   const courses=options.courses||[], periods=options.periods||[], grade=options.grade||'高一';
-  const calls=[],exportedGrids=[],toasts=[],patchCalls=[],gets=[];
+  const calls=[],exportedGrids=[],toasts=[],patchCalls=[],gets=[],attendanceQueries=[];
   let version=0, settings=options.settings?structuredClone(options.settings):{};
   const nextVersion=()=>String(++version);
   const api={
-    async get(path) {
+    async get(path,params) {
       gets.push(path);
+      if(path==='/attendance')attendanceQueries.push(params);
       if(path==='/grades') return {grades:['高一','高二']};
       if(path==='/teachers') return {list:structuredClone(teachers)};
       if(path==='/me') return {user:{settings:structuredClone(settings)}};
@@ -131,7 +133,7 @@ async function setup(options={}) {
     createSlot(){throw Error('fixture tables already exist');},makeXlsx({grid}){exportedGrids.push(grid);},parseRosterFile(){},parseRosterText(){}};
   const render=new Function(...Object.keys(dependencies),source+'\nreturn renderAttendancePRD;')(...Object.values(dependencies));
   await render(root,{grade});
-  return {root,saved,calls,exportedGrids,toasts,patchCalls,gets,reopen:()=>render(root,{grade})};
+  return {root,saved,calls,exportedGrids,toasts,patchCalls,gets,attendanceQueries,reopen:()=>render(root,{grade})};
 }
 /* 六张表现在默认只读，要先点「编辑」开关才开放写入（用户 12-03 裁决）。
    切走会自动退出编辑态，所以每次切回都补一次，测试才能验到真实可写交互。 */
@@ -157,7 +159,7 @@ test('六张表默认只读：操作全在上方卡片，导入导出常亮，�
     const showsDayFilters=type!=='roster' && type!=='summary';
     assert.equal(controls.includes('class="aprd-time-row"'),showsDayFilters,type);
     for(const id of ['aprd-date','aprd-period','aprd-start','aprd-end'])
-      assert.equal(!!root.querySelector('#'+id),showsDayFilters,type+': '+id);
+      assert.equal(controls.includes('id="'+id+'"'),showsDayFilters,type+': '+id);
     assert.equal(root.querySelector('#aprd-table-type'),null,type+' 去掉表的类型下拉');
     for(const marker of ['aprd-ctrl-head','aprd-ctrl-filters','aprd-ctrl-work','data-reset-filters'])
       assert.ok(controls.includes(marker),`${type}: ${marker} 应在上方操作卡片`);
@@ -194,8 +196,8 @@ test('六张表默认只读：操作全在上方卡片，导入导出常亮，�
   }
 });
 
-test('汇总表按月快照和按年累计：周期切换在表格右上角，操作区留在上方',async()=>{
-  const {root}=await setup();
+test('汇总表可从表格右上角选择历史日期、月份和年份',async()=>{
+  const {root,attendanceQueries}=await setup();
   await selectTable(root,'summary');
   const split=()=>{
     const html=root.innerHTML, at=html.indexOf('aprd-panel');
@@ -206,17 +208,33 @@ test('汇总表按月快照和按年累计：周期切换在表格右上角，�
   assert.ok(panel.includes('<table>'),'面板保留表格');
   assert.doesNotMatch(controls,/data-generate[^>]*disabled/,'编辑态按日汇总的确认生成可用');
 
+  await switchPeriod(root,'day');
+  assert.ok(split().panel.includes('id="aprd-date"'),'按日日期选择在表格右上角');
+  assert.ok(root.querySelector('#aprd-date').pickerOpened,'再次点击选中的按日按钮会打开日历');
+  await root.querySelector('#aprd-date').change('2026-11-29');
+  assert.equal(attendanceQueries.at(-1).sheet_date,'2026-11-29');
+  assert.match(split().panel,/2026-11-29 全天明细/);
+
   await switchPeriod(root,'month');
-  for(let i=0;i<20&&!/<div class="aprd-kpis/.test(root.innerHTML);i+=1) await new Promise(r=>setImmediate(r));
-  ({controls,panel}=split());
-  assert.ok(controls.includes('id="aprd-summary-month"'),'按月快照的月份筛选在上方');
+  assert.ok(root.querySelector('#aprd-summary-month').pickerOpened,'点击按月打开月份选择');
+  await root.querySelector('#aprd-summary-month').change('2026-10');
+  ({panel}=split());
+  assert.ok(panel.includes('id="aprd-summary-month"'),'按月快照的月份筛选在表格右上角');
+  assert.equal(attendanceQueries.at(-1).month,'2026-10');
+  assert.match(panel,/2026-10 累计汇总/);
   assert.ok(panel.includes('data-view-period="month"'),'按月按钮在表格右上角');
 
   await switchPeriod(root,'year');
-  for(let i=0;i<20&&!/<div class="aprd-kpis/.test(root.innerHTML);i+=1) await new Promise(r=>setImmediate(r));
-  ({controls,panel}=split());
-  assert.ok(controls.includes('id="aprd-view-year"'),'按年年份筛选在上方');
-  assert.ok(panel.includes('累计汇总'),'按年累计标题在面板内');
+  assert.ok(root.querySelector('#aprd-view-year').pickerOpened,'点击按年打开年份选择');
+  await root.querySelector('#aprd-view-year').change('2025');
+  ({panel}=split());
+  assert.ok(panel.includes('id="aprd-view-year"'),'按年年份筛选在表格右上角');
+  assert.deepEqual(attendanceQueries.slice(-12).map(query=>query.month),
+    Array.from({length:12},(_,index)=>'2025-'+String(index+1).padStart(2,'0')));
+  assert.match(panel,/2025年 累计汇总/);
+
+  await switchPeriod(root,'day');
+  assert.equal(root.querySelector('#aprd-date').value,'2026-11-29');
 });
 
 test('坐班表、上课表、教研表名单与列一模一样，花名册只维护名单',async()=>{

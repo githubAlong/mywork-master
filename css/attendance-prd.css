@@ -715,11 +715,14 @@
 .aprd-unified .aprd-time-row {
   display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;
 }
-.aprd-unified .aprd-ctrl-filters label {
+.aprd-unified .aprd-ctrl-filters label,
+.aprd-unified .aprd-summary-period label {
   display:inline-flex;align-items:center;gap:7px;font-size:12px;color:#60738d;white-space:nowrap;
 }
 .aprd-unified .aprd-ctrl-filters select,
-.aprd-unified .aprd-ctrl-filters input {
+.aprd-unified .aprd-ctrl-filters input,
+.aprd-unified .aprd-summary-period input,
+.aprd-unified .aprd-summary-period select {
   height:34px;border:1px solid #dce5f1;border-radius:8px;padding:0 10px;
   background:#fff;color:#22334c;font-size:12px;
 }
@@ -764,6 +767,9 @@
   gap:10px 14px;margin-bottom:14px;
 }
 .aprd-unified .aprd-panel-head #aprd-table-title {margin:0;text-align:left;font-size:15px;font-weight:700;color:#172744}
+.aprd-unified .aprd-summary-period {
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 10px;margin-left:auto;
+}
 .aprd-unified .aprd-period-seg {
   display:inline-flex;border:1px solid #dce5f1;border-radius:8px;overflow:hidden;
   height:32px;background:#fff;margin-left:auto;
