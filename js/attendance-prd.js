@@ -2282,19 +2282,21 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
         ? '<button type="button" class="aprd-op" data-'+tab+'-cancel>取消</button><button type="button" class="primary aprd-edit-main" data-'+tab+'-confirm>✓ 完成编辑</button>'
         : '<button type="button" class="primary aprd-edit-main" data-'+tab+'-edit-toggle'+(locked?' disabled':'')+'>✎ 编辑</button>';
     const isSummary = tab==='summary';
+    const hasPanelPeriodPicker = ['seat','research','leave','summary'].includes(tab);
     const viewPeriodLabel = byMonth?'月份':byYear?'年份':'日期';
     const viewPeriodValue = byMonth?summaryMonth:byYear?viewYear:date;
     const viewPeriodType = byMonth?'month':byYear?'number':'date';
     const periodFieldHtml = '<label>'+viewPeriodLabel+' <input type="'+viewPeriodType
       +'" id="'+viewPeriodFieldIds[viewPeriod]+'" value="'+viewPeriodValue+'"'
       +(byYear?' min="2000" max="2199" step="1"':'')+'></label>';
-    const timeRowHtml = isRoster || isSummary ? '' : '<div class="aprd-time-row">'
-      +periodFieldHtml+(byMonth||byYear?'':'<label>节次 <select id="aprd-period"><option value="0" '+(period===0?'selected':'')+'>全天</option>'+periodItems.map(p=>'<option value="'+p.no+'" '+(p.no===period?'selected':'')+'>'+esc(p.label)+'</option>').join('')+'</select></label>'
+    const lessonRangeHtml = byMonth||byYear ? '' : '<label>节次 <select id="aprd-period"><option value="0" '+(period===0?'selected':'')+'>全天</option>'+periodItems.map(p=>'<option value="'+p.no+'" '+(p.no===period?'selected':'')+'>'+esc(p.label)+'</option>').join('')+'</select></label>'
       +'<label>时段 <span class="aprd-time-range">'
       +'<input class="aprd-hhmm" type="text" id="aprd-start" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="08:00" title="24 小时制，如 08:00" value="'+periodRange[0]+'">'
       +'<span class="aprd-time-sep">—</span>'
       +'<input class="aprd-hhmm" type="text" id="aprd-end" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="18:35" title="24 小时制，如 18:35" value="'+periodRange[1]+'">'
-      +'</span></label>')+'</div>';
+      +'</span></label>';
+    const timeRowInner = isRoster || isSummary ? '' : (hasPanelPeriodPicker ? '' : periodFieldHtml) + lessonRangeHtml;
+    const timeRowHtml = timeRowInner ? '<div class="aprd-time-row">'+timeRowInner+'</div>' : '';
     const workHint = canWrite
       ? '<span class="aprd-work-hint is-edit">编辑模式已开启，完成后可点击「完成编辑」'+(isRoster?'':'或「确认生成」')+'</span>'
       : rangeView
@@ -2309,14 +2311,14 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       +[['day','按日'],['month','按月'],['year','按年']].map(([v,l])=>'<button type="button" data-view-period="'+v
         +'" class="'+(viewPeriod===v?'on':'')+'" aria-pressed="'+(viewPeriod===v)+'">'+l+'</button>').join('')
       +'</div>';
-    const summaryPeriodFieldHtml = isSummary && byYear
+    const summaryPeriodFieldHtml = hasPanelPeriodPicker && byYear
       ? '<label>年份 <select id="'+viewPeriodFieldIds.year+'">'
         +options(Array.from({length:200},(_,index)=>{
           const year=String(2000+index);
           return [year,year];
         }),viewYear)+'</select></label>'
       : periodFieldHtml;
-    const panelPeriodHtml = isSummary
+    const panelPeriodHtml = hasPanelPeriodPicker
       ? '<div class="aprd-summary-period">'+periodSegHtml+summaryPeriodFieldHtml+'</div>'
       : periodSegHtml;
     root.innerHTML='<div class="attendance-prd aprd-unified">'
@@ -2444,7 +2446,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       if(busy||generating)return;
       const target=btn.dataset.viewPeriod;
       if(target!==viewPeriod)await switchViewPeriod(target);
-      if(tab!=='summary' || viewPeriod!==target)return;
+      if(!['seat','research','leave','summary'].includes(tab) || viewPeriod!==target)return;
       const field=root.querySelector('#'+viewPeriodFieldIds[target]);
       field?.focus();
       try { field?.showPicker?.(); }

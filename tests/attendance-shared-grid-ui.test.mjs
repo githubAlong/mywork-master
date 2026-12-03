@@ -157,8 +157,11 @@ test('六张表默认只读：操作全在上方卡片，导入导出常亮，�
     const controls=html.slice(html.indexOf('aprd-controls'),html.indexOf('aprd-panel'));
     const panel=html.slice(html.indexOf('aprd-panel'));
     const showsDayFilters=type!=='roster' && type!=='summary';
+    const dateInPanel=['seat','research','leave','summary'].includes(type);
     assert.equal(controls.includes('class="aprd-time-row"'),showsDayFilters,type);
-    for(const id of ['aprd-date','aprd-period','aprd-start','aprd-end'])
+    assert.equal(controls.includes('id="aprd-date"'),type==='class',type+': controls aprd-date');
+    assert.equal(panel.includes('id="aprd-date"'),dateInPanel,type+': panel aprd-date');
+    for(const id of ['aprd-period','aprd-start','aprd-end'])
       assert.equal(controls.includes('id="'+id+'"'),showsDayFilters,type+': '+id);
     assert.equal(root.querySelector('#aprd-table-type'),null,type+' 去掉表的类型下拉');
     for(const marker of ['aprd-ctrl-head','aprd-ctrl-filters','aprd-ctrl-work','data-reset-filters'])
@@ -235,6 +238,21 @@ test('汇总表可从表格右上角选择历史日期、月份和年份',async(
 
   await switchPeriod(root,'day');
   assert.equal(root.querySelector('#aprd-date').value,'2026-11-29');
+
+  for(const type of ['seat','research','leave']){
+    await selectTable(root,type,{edit:false});
+    await switchPeriod(root,'day');
+    assert.ok(split().panel.includes('id="aprd-date"'),type+' 按日日期选择在表格右上角');
+    assert.ok(root.querySelector('#aprd-date').pickerOpened,type+' 点击按日打开日历');
+    await switchPeriod(root,'month');
+    assert.ok(split().panel.includes('id="aprd-summary-month"'),type+' 按月月份选择在表格右上角');
+    assert.ok(root.querySelector('#aprd-summary-month').pickerOpened,type+' 点击按月打开月份选择');
+    await switchPeriod(root,'year');
+    assert.ok(split().panel.includes('id="aprd-view-year"'),type+' 按年年份选择在表格右上角');
+    assert.equal(root.querySelector('#aprd-view-year').tag,'select',type+' 按年使用与汇总表一致的年份下拉');
+    assert.ok(root.querySelector('#aprd-view-year').pickerOpened,type+' 点击按年打开年份选择');
+    await switchPeriod(root,'day');
+  }
 });
 
 test('坐班表、上课表、教研表名单与列一模一样，花名册只维护名单',async()=>{
