@@ -1796,7 +1796,8 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
         const current = normalizeLeaveTime(state.leave_time)
           || leaveTimeFromRecord(leaveRecordOf(teacher))
           || { unit:'day', amount:1, part:'full' };
-        if (!editableKey('leave') || !view.leave) {
+        /* 用户 12-03：坐班表进入编辑模式后，请假时间列直接开放可编辑（不必先选请假类型）。 */
+        if (!editableKey('leave') || (type !== 'seat' && !view.leave)) {
           const text = view.leave ? formatLeaveTime(current) : '';
           return text
             ? '<span class="aprd-mark leave">'+esc(text)+'</span>'
