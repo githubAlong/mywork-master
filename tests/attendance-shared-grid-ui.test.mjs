@@ -236,8 +236,8 @@ test('坐班表、上课表、教研表名单与列一模一样，花名册只�
   const expectedHeaders={seat:unifiedHeaders,class:unifiedHeaders,research:unifiedHeaders};
   const allNames=['李老师','王老师'];
   const expectedNamesByType={seat:allNames,class:allNames,research:allNames};
-  /* 本表可编的格子：坐班表五类全开，上课表开上课/听课，教研表开教研+请假，备注每行一个 */
-  const expectedControls={seat:12,class:6,research:6};
+  /* 本表可编的格子：坐班表与教研表五类全开，上课表开上课/听课，备注每行一个 */
+  const expectedControls={seat:12,class:6,research:12};
   for(const type of ['seat','class','research']) {
     await selectTable(root,type);
     const current=headers();

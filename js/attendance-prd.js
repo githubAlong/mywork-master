@@ -25,7 +25,7 @@ const TABS = [
 ];
 /* 各表只显示本表相关的状态列（用户 11-15 规定）：坐班表是数据源、全量显示，
    上课表只看上课/听课，教研表只看教研/请假；数据仍来自同一份坐班记录。 */
-const GRID_STATE_COLUMNS = { seat:['sit','class','listen','research','leave'], class:['class','listen'], research:['research','leave'] };
+const GRID_STATE_COLUMNS = { seat:['sit','class','listen','research','leave'], class:['class','listen'], research:['sit','class','listen','research','leave'] };
 /* 用户 11-22 要求：坐班表和上课表、教研表默认展示一模一样。
    展示列统一取坐班表那套状态列；本表能直接勾选的格子仍按 GRID_STATE_COLUMNS 归属走，
    不属于本表的格子只读回显当天坐班总表的状态，避免出现第二条写入路径。 */
@@ -1796,8 +1796,8 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
         const current = normalizeLeaveTime(state.leave_time)
           || leaveTimeFromRecord(leaveRecordOf(teacher))
           || { unit:'day', amount:1, part:'full' };
-        /* 用户 12-03：坐班表进入编辑模式后，请假时间列直接开放可编辑（不必先选请假类型）。 */
-        if (!editableKey('leave') || (type !== 'seat' && !view.leave)) {
+        /* 用户 12-03：坐班表、教研表进入编辑模式后，请假时间列直接开放可编辑（不必先选请假类型）。 */
+        if (!editableKey('leave') || (type !== 'seat' && type !== 'research' && !view.leave)) {
           const text = view.leave ? formatLeaveTime(current) : '';
           return text
             ? '<span class="aprd-mark leave">'+esc(text)+'</span>'
@@ -2521,7 +2521,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       const type=tab, teacher=teachers.find(item=>String(item.id)===button.dataset.editWorkRecord);
       if(!teacher||generating)return;
       const state=worksheetState(teacher,type,getDraftRows(type));
-      const keys=type==='class'?['class','listen']:type==='seat'?['sit','class','listen','research']:['research'];
+      const keys=type==='class'?['class','listen']:['sit','class','listen','research'];
       const options=[{value:'u',label:'未登记'},{value:'y',label:'√'},{value:'n',label:'×'}];
       const fields=keys.map(key=>({key,label:key==='listen'?'听课人':GRID_STATE_LABELS[key],type:'select',options}));
       openEditor('编辑考勤记录 · '+teacher.name,[...fields,{key:'remark',label:'备注'}],state,async data=>{
