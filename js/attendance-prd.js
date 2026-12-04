@@ -1490,7 +1490,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
         try{
           const inputs=Object.fromEntries(new FormData(form));
           const automatic=calculateLeaveDuration({...inputs,days:''});
-          preview.textContent='自动计算：'+formatLeaveDuration(automatic)+(unit.value==='month'?'（按30天折算）':'');
+          preview.textContent='自动计算：'+formatLeaveDuration(automatic)+(unit.value==='month'?'（按日历月计算）':'');
         }catch(error){preview.textContent=error.message;}
       };
       unit.addEventListener('change',()=>{

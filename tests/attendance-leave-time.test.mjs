@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   normalizeLeaveTime, formatLeaveTime, leaveTimeFromRecord, leaveDayParts,
-  calculateLeaveDuration,
+  calculateLeaveDuration, formatLeaveDuration,
 } from '../js/attendance-prd-domain.mjs';
 
 /* 2026-11-24 用户需求：坐班/上课/教研三张表在请假列后面加「请假时间」，
@@ -95,7 +95,7 @@ test('请假表留空自动计算，开始和结束日期都计入天数', () =>
   assert.equal(calculateLeaveDuration({ ...range, days: '' }).days, 31);
   assert.equal(calculateLeaveDuration({ ...range, days: '12.5' }).days, 12.5);
   assert.equal(calculateLeaveDuration({ ...range, duration_unit: 'month' }).days, 31);
-  assert.equal(calculateLeaveDuration({ ...range, duration_unit: 'month' }).months, 31 / 30);
+  assert.equal(calculateLeaveDuration({ ...range, duration_unit: 'month' }).months, 1);
   const single = { ...range, end_date: range.start_date };
   assert.equal(calculateLeaveDuration(single).days, 1);
   assert.equal(calculateLeaveDuration({ ...single, day_part: leaveDayParts()[0].label }).days, 0.5);
@@ -111,4 +111,23 @@ test('按小时使用起止钟点，支持跨午夜和手填覆盖', () => {
   assert.throws(() => calculateLeaveDuration({ ...range, start_time: '' }), /时间/);
   assert.throws(() => calculateLeaveDuration({ ...range, start_date: '2026-12-03' }), /早于/);
   assert.throws(() => calculateLeaveDuration({ ...range, start_date: '2026-02-30' }), /日期/);
+});
+
+test('按月计算整月和剩余日期，已保存的自动记录也按日历月显示', () => {
+  const month = (start_date, end_date) =>
+    calculateLeaveDuration({ start_date, end_date, duration_unit: 'month' });
+  assert.equal(month('2028-02-01', '2028-02-29').months, 1);
+  assert.equal(month('2027-02-01', '2027-02-28').months, 1);
+  assert.equal(month('2026-12-15', '2027-01-14').months, 1);
+  assert.equal(month('2027-01-01', '2027-02-28').months, 2);
+  assert.equal(month('2027-01-31', '2027-02-27').months, 1);
+  assert.equal(month('2027-01-01', '2027-02-14').months, 1.5);
+  const old = {
+    start_date: '2026-12-01', end_date: '2026-12-31',
+    duration_unit: 'month', days: 31, months: 31 / 30, duration_manual: false,
+  };
+  assert.equal(formatLeaveDuration(old), '1个月');
+  assert.equal(leaveTimeFromRecord(old).amount, 1);
+  assert.equal(formatLeaveDuration({ ...old, months: 1.25, duration_manual: true }), '1.25个月');
+  assert.equal(calculateLeaveDuration({ ...old, days: '1.25' }).months, 1.25);
 });

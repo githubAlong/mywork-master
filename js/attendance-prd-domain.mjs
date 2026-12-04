@@ -466,6 +466,22 @@ export function parseLeaveDuration(amount, unit='day') {
   if(unit==='month') return {duration:value,duration_unit:'month',days:value*30,hours:0,months:value};
   return {duration:value,duration_unit:unit,days:unit==='day'?value:0,hours:unit==='hour'?value:0};
 }
+function calendarMonthAmount(start, endExclusive) {
+  const first = new Date(start);
+  const last = new Date(endExclusive);
+  const anniversary = offset => {
+    const monthEnd = new Date(start);
+    monthEnd.setUTCMonth(first.getUTCMonth() + offset + 1, 0);
+    monthEnd.setUTCDate(Math.min(first.getUTCDate(), monthEnd.getUTCDate()));
+    return monthEnd.getTime();
+  };
+  let months = (last.getUTCFullYear() - first.getUTCFullYear()) * 12
+    + last.getUTCMonth() - first.getUTCMonth();
+  if (anniversary(months) > endExclusive) months -= 1;
+  const boundary = anniversary(months);
+  return months + (endExclusive - boundary) / (anniversary(months + 1) - boundary);
+}
+
 export function calculateLeaveDuration({
   start_date, end_date, start_time, end_time, duration_unit = 'day', day_part, days: manual,
 }) {
@@ -480,7 +496,10 @@ export function calculateLeaveDuration({
   const calendarDays = (end - start) / 86400000 + 1;
   if (String(manual ?? '').trim()) return parseLeaveDuration(manual, duration_unit);
   if (duration_unit === 'day') return parseLeaveDuration(calendarDays === 1 && day_part ? day_part : calendarDays, 'day');
-  if (duration_unit === 'month') return { ...parseLeaveDuration(calendarDays / 30, 'month'), days: calendarDays };
+  if (duration_unit === 'month') {
+    const months = calendarMonthAmount(start, end + 86400000);
+    return { ...parseLeaveDuration(months, 'month'), days: calendarDays };
+  }
   if (duration_unit !== 'hour') throw new Error('请选择请假时长单位');
   const clockMinutes = value => {
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value || '')) return NaN;
@@ -491,6 +510,14 @@ export function calculateLeaveDuration({
   const minutes = (calendarDays - 1) * 1440 + to - from;
   if (minutes <= 0) throw new Error('结束时间必须晚于开始时间');
   return parseLeaveDuration(minutes / 60, 'hour');
+}
+
+function leaveMonthsOf(record) {
+  if (record.duration_manual === false) {
+    try { return calculateLeaveDuration({ ...record, days: '' }).months; }
+    catch { /* 历史日期无效时保留原有时长。 */ }
+  }
+  return Number(record.months ?? record.duration ?? 0);
 }
 
 export function formatLeaveDuration(record) {
@@ -504,7 +531,7 @@ export function formatLeaveDuration(record) {
   if (record?.duration_unit === 'morning') return leaveDayParts()[0].label + '（0.5天）';
   if (record?.duration_unit === 'afternoon') return leaveDayParts()[1].label + '（0.5天）';
   if (record?.duration_unit === 'month') {
-    const months=Number(record.months ?? record.duration ?? 0);
+    const months=leaveMonthsOf(record);
     return Number(Number(months).toFixed(2))+'个月';
   }
   const parts=[];
@@ -582,7 +609,7 @@ export function leaveTimeFromRecord(record, periods = DEFAULT_PERIODS) {
     return amount > 0 ? { unit: 'hour', amount, part: 'full' } : null;
   }
   if (unit === 'month') {
-    const amount = Number(record.months ?? record.duration ?? 0);
+    const amount = leaveMonthsOf(record);
     return amount > 0 ? { unit: 'month', amount, part: 'full' } : null;
   }
   if (unit === 'morning' || unit === 'afternoon') return { unit: 'day', amount: 0.5, part: unit };
