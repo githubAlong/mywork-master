@@ -8,6 +8,7 @@ import * as attendanceDomain from '../js/attendance-domain.mjs';
 /* 花名册新增表单常驻后，每次渲染都要用到 ROSTER_SUBJECTS（学科候选），
    原来只有展开表单时才取到它，测试夹具里没有就会直接报未定义。 */
 import * as rosterStructure from '../js/roster-structure.mjs';
+import * as rosterPhones from '../js/roster-phones.mjs';
 
 // Exercise the actual renderer and its event handlers with a small DOM/API fixture.
 // No database, account, browser storage or network is used.
@@ -68,7 +69,7 @@ const source=(await readFile(new URL('../js/attendance-prd.js',import.meta.url),
 
 async function setup(options={}) {
   const root=new Root(), saved={seat:{id:'seat',rows:[]},class:{id:'class',rows:[]},research:{id:'research',rows:[]}};
-  const teachers=[{id:'1',name:'李老师',subject:'语文',grade:'高一',active:1},
+  const teachers=options.teachers||[{id:'1',name:'李老师',subject:'语文',grade:'高一',active:1},
     {id:'2',name:'王老师',subject:'数学',grade:'高一',active:1}];
   /* 课表 fixture 供「时段取自当天课表」的用例使用，默认不给课表数据。 */
   const courses=options.courses||[], periods=options.periods||[], grade=options.grade||'高一';
@@ -129,7 +130,7 @@ async function setup(options={}) {
       return structuredClone(table);
     },
   };
-  const dependencies={...domain,...timetablePeriods,...dayPeriods,...attendanceDomain,...rosterStructure,api,esc,toast:(message,type)=>toasts.push({message,type}),confirmDialog:async()=>true,saveBlob(){},icon:()=>'',
+  const dependencies={...domain,...timetablePeriods,...dayPeriods,...attendanceDomain,...rosterStructure,...rosterPhones,api,esc,toast:(message,type)=>toasts.push({message,type}),confirmDialog:async()=>true,saveBlob(){},icon:()=>'',
     createSlot(){throw Error('fixture tables already exist');},makeXlsx({grid}){exportedGrids.push(grid);},parseRosterFile(){},parseRosterText(){}};
   const render=new Function(...Object.keys(dependencies),source+'\nreturn renderAttendancePRD;')(...Object.values(dependencies));
   await render(root,{grade});
@@ -850,5 +851,40 @@ test('编辑已确认的坐班表：改一行才报未确认变更，并在那�
   await root.querySelector('[data-generate]').click();
   assert.doesNotMatch(root.innerHTML,/未确认变更/);
   assert.doesNotMatch(root.innerHTML,/aprd-dirty">已修改/);
+});
+
+test('花名册自动填入通讯录已有的教师手机号，不在花名册的不新增、不在通讯录的留空',async()=>{
+  const {root,patchCalls,reopen}=await setup({
+    grade:'高二',
+    teachers:[
+      {id:'10',name:'毕晓鸿',subject:'语文',grade:'高二',active:1},
+      {id:'11',name:'姚蔼纹',subject:'语文',grade:'高二',active:1},
+      {id:'12',name:'曾大程',subject:'物理',grade:'高二',active:1},
+    ],
+    settings:{
+      attendanceWorkspace:{
+        hireDateReset20250901:true,
+        teacherMeta:{'10':{phone:'17771250510'}},
+      },
+    },
+  });
+  const names=[...root.innerHTML.matchAll(/<td class="aprd-name">([^<]*)/g)].map(m=>m[1]);
+  assert.deepEqual(names,['毕晓鸿','姚蔼纹','曾大程'],'只填花名册里已有的人，不把通讯录其他人塞进花名册');
+  assert.match(root.innerHTML,/17771250510/);
+  assert.match(root.innerHTML,/13597770369/);
+  assert.equal(patchCalls.filter(c=>c.path==='/me').length,1,'首次进入自动把匹配到的手机号写回设置');
+  await root.querySelector('[data-roster-edit-toggle]').click();
+  assert.deepEqual(
+    root.querySelectorAll('[data-roster-phone]').map(el=>el.value),
+    ['17771250510','13597770369',''],
+  );
+  /* 用户手动清空后再次打开，不能被自动回填覆盖回去 */
+  await root.querySelector('[data-roster-phone="11"]').change('');
+  await reopen();
+  await root.querySelector('[data-roster-edit-toggle]').click();
+  assert.deepEqual(
+    root.querySelectorAll('[data-roster-phone]').map(el=>el.value),
+    ['17771250510','',''],
+  );
 });
 

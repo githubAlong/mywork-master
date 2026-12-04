@@ -8,6 +8,7 @@ import { dayTimeRange, sameGrade } from './attendance-day-periods.mjs';
 import { parseRosterFile, parseRosterText } from './roster-batch.mjs';
 import { readXlsx, readDelimited } from './xlsx-lite.js';
 import { ROSTER_SUBJECTS } from './roster-structure.mjs';
+import { applyDefaultRosterPhones, lookupRosterPhone } from './roster-phones.mjs';
 import { keeperForDailySlot, normalizeTeacherName, normalizeSubject } from './attendance-domain.mjs';
 import {
   DEFAULT_PERIODS, LEAVE_TYPES, ATTENDANCE_COLUMNS, buildAttendanceExportGrid, calculateLeaveDuration, formatLeaveDuration,
@@ -245,6 +246,12 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
           await savePrefs({ teacherMeta, hireDateReset20250901: true });
         }
       }
+      if (!prefs.rosterPhonesFilled20261204) {
+        const { teacherMeta, changed } = applyDefaultRosterPhones(rosterTeachers, prefs.teacherMeta || {});
+        if (changed) {
+          await savePrefs({ teacherMeta, rosterPhonesFilled20261204: true });
+        }
+      }
       leaveRecords = Array.isArray(prefs.leaves) ? prefs.leaves : [];
       details = {};
       for (const type of ['seat','class','research']) {
@@ -458,10 +465,17 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
     if (meta && Object.prototype.hasOwnProperty.call(meta, 'hireDate')) return meta.hireDate;
     return DEFAULT_HIRE_DATE;
   };
-  const phoneOf = (t) => prefs.teacherMeta?.[String(t.id)]?.phone || '';
+  const phoneOf = (t) => {
+    const meta = prefs.teacherMeta?.[String(t.id)];
+    if (meta && Object.prototype.hasOwnProperty.call(meta, 'phone')) return meta.phone;
+    return lookupRosterPhone(t);
+  };
   const setTeacherMeta = async (t, patch) => {
     const teacherMeta = {...(prefs.teacherMeta || {}),[String(t.id)]:{...(prefs.teacherMeta?.[String(t.id)] || {}),...patch}};
-    const extra = Object.prototype.hasOwnProperty.call(patch || {}, 'hireDate') ? { hireDateReset20250901: true } : {};
+    const extra = {
+      ...(Object.prototype.hasOwnProperty.call(patch || {}, 'hireDate') ? { hireDateReset20250901: true } : {}),
+      ...(Object.prototype.hasOwnProperty.call(patch || {}, 'phone') ? { rosterPhonesFilled20261204: true } : {}),
+    };
     await savePrefs({teacherMeta, ...extra});
   };
 
