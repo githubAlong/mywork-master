@@ -1019,3 +1019,47 @@
 .attendance-prd .aprd-import-v2 .aprd-import-table-wrap {border-radius:0 0 10px 10px}
 .attendance-prd .aprd-import-v2 .aprd-imp-act-cell {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .attendance-prd .aprd-import-v2 .aprd-imp-act-cell .aprd-import-row-status {margin-top:0;white-space:nowrap}
+
+
+.aprd-export-dialog {
+  width:min(720px,calc(100% - 24px));
+  max-height:calc(100% - 24px);
+  padding:0;
+  border:1px solid #dce5f1;
+  border-radius:14px;
+  background:#fff;
+  box-shadow:0 18px 54px #17274438;
+}
+.aprd-export-dialog::backdrop {background:#17274466}
+.aprd-export-dialog .aprd-editor {width:auto;max-height:none;padding:16px;gap:12px}
+.aprd-export-dialog [hidden] {display:none!important}
+.aprd-export-dialog header,.aprd-export-dialog .aprd-export-caption {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+.aprd-export-dialog .aprd-export-controls {
+  display:grid;
+  gap:10px;
+  padding:12px;
+  border:1px solid #e6edf6;
+  border-radius:10px;
+  background:#f7f9fd;
+}
+.aprd-export-dialog .aprd-export-buttons,.aprd-export-dialog .aprd-export-fields {
+  display:flex;
+  align-items:end;
+  gap:6px;
+  flex-wrap:wrap;
+}
+.aprd-export-dialog .aprd-export-fields input {min-width:0}
+.aprd-export-dialog .aprd-export-formats {padding:0;grid-template-columns:repeat(2,minmax(0,1fr))}
+.aprd-export-dialog .aprd-export-formats button {text-align:left}
+.aprd-export-dialog button[aria-pressed="true"] {background:#eaf2ff;border-color:#a9c8ff;color:#075cf2;font-weight:700}
+.aprd-export-dialog [data-export-count],.aprd-export-dialog [data-export-file] {color:#53627a;font-size:12px;overflow-wrap:anywhere}
+.aprd-export-dialog .aprd-export-watermark {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.aprd-export-dialog .aprd-export-watermark label {display:flex;align-items:center;gap:6px}
+.aprd-export-dialog .aprd-foot {align-items:center;flex-wrap:wrap;margin:0}
+.aprd-export-dialog [data-export-file] {margin-right:auto}
+.aprd-export-dialog button:disabled {opacity:.5;cursor:default}

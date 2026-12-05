@@ -133,6 +133,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
   /* 生成请假表后，请假页只显示所选日期的请假记录；点「查看全部」恢复。 */
   let leaveOnlyDate = date;
   let watermarkOn = false, watermarkText = '';
+  let exportSession = null;
   const draftCache = new Map();
   const currentScheduleType = () => {
     try {
@@ -140,14 +141,14 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       return saved.type === WINTER_SCHEDULE ? WINTER_SCHEDULE : SUMMER_SCHEDULE;
     } catch { return SUMMER_SCHEDULE; }
   };
-  const periodTimeOf = (number) => {
+  const periodTimeOf = (number, selectedGrade = grade, selectedDate = date) => {
     const periodNo = Number(number);
     const scheduleType = currentScheduleType();
     const periodTimes = objectValue(timetableSettings.periodTimes);
     const periodDefinitions = objectValue(timetableSettings.periodDefinitions);
     const courseTypes = objectValue(timetableSettings.courseTypes);
     const definitionRows = [
-      ...(Array.isArray(periodDefinitions[scheduleType + '|' + grade]) ? periodDefinitions[scheduleType + '|' + grade] : []),
+      ...(Array.isArray(periodDefinitions[scheduleType + '|' + selectedGrade]) ? periodDefinitions[scheduleType + '|' + selectedGrade] : []),
       ...(Array.isArray(periodDefinitions[scheduleType + '|全部']) ? periodDefinitions[scheduleType + '|全部'] : []),
     ];
     const configuredPeriod = definitionRows.find(item => Number(item.period_no) === periodNo);
@@ -156,12 +157,12 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       Number(getCanonicalPeriodNumber(item,{periodTimes,scheduleType}) ?? item.period_no) === periodNo
     );
     const course = timetableCourses.find(item => {
-      const active = (!item.start_date || date >= String(item.start_date).slice(0,10))
-        && (!item.end_date || date <= String(item.end_date).slice(0,10));
+      const active = (!item.start_date || selectedDate >= String(item.start_date).slice(0,10))
+        && (!item.end_date || selectedDate <= String(item.end_date).slice(0,10));
       const itemType = courseTypes[String(item.id)] || SUMMER_SCHEDULE;
       const itemPeriod = getCanonicalPeriodNumber(item,{periodTimes,scheduleType});
       return active && itemType === scheduleType
-        && sameGrade(item.grade, grade)
+        && sameGrade(item.grade, selectedGrade)
         && Number(itemPeriod) === periodNo
         && cleanPeriodTime(item.start_time) && cleanPeriodTime(item.end_time);
     });
@@ -174,23 +175,23 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
     const end = cleanPeriodTime(override.end_time) || cleanPeriodTime(course?.end_time)
       || cleanPeriodTime(configuredPeriod?.end_time) || cleanPeriodTime(sharedPeriod?.end_time)
       || fallback[1] || cleanPeriodTime(defaultPeriod.end) || '08:45';
-    const editKey = [date,scheduleType,grade,periodNo].join('|');
+    const editKey = [selectedDate,scheduleType,selectedGrade,periodNo].join('|');
     const edited = periodTimeEdits[editKey];
     return edited ? [edited.start || start, edited.end || end] : [start,end];
   };
-  const resolvePeriodRange = (number) => {
+  const resolvePeriodRange = (number, selectedGrade = grade, selectedDate = date) => {
     const periodNo = Number(number);
-    if (periodNo !== 0) return periodTimeOf(periodNo);
+    if (periodNo !== 0) return periodTimeOf(periodNo,selectedGrade,selectedDate);
     /* 全天 = 作息表里全部节次的窗口（冬令时 08:00—17:45），固定按课表算。
        以前取「当天真正排了课的节次的最早—最晚」，只排了一节课时全天就缩成那一节
        （用户 11-26 反馈全天显示 16:15—16:55）；全天是一整天，不该随当天课多课少变。
        手改过全天的话仍以手改为准。 */
     const times = DEFAULT_PERIODS.map(item => {
-      const [start,end] = periodTimeOf(item.no);
+      const [start,end] = periodTimeOf(item.no,selectedGrade,selectedDate);
       return { no:item.no, start, end };
     });
     const derived = dayTimeRange(times) || ['00:00','23:59'];
-    const edited = periodTimeEdits[[date,currentScheduleType(),grade,0].join('|')];
+    const edited = periodTimeEdits[[selectedDate,currentScheduleType(),selectedGrade,0].join('|')];
     return edited ? [edited.start || derived[0], edited.end || derived[1]] : derived;
   };
   let busy = false;
@@ -903,7 +904,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
     const {headings, headers, rows: bodyRows} = splitAttendanceExportGrid(grid);
     const title=String(headings[0]||fileBase),subtitle=String(headings[1]||''),stats=String(headings[2]||'');
     const widths=headers.map((header,index)=>{
-      const max=Math.max(String(header).length,...bodyRows.map(row=>String(row[index]??'').length));
+      const max=bodyRows.reduce((length,row)=>Math.max(length,String(row[index]??'').length),String(header).length);
       return Math.max(96,Math.min(280,76+max*15));
     });
     const totalWidth=widths.reduce((sum,value)=>sum+value,0);
@@ -1065,22 +1066,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
     summaryRows: type==='summary' ? entries : null,
     summaryMonth: isMonthlySummary(type) ? summaryMonth : '',
   });
-  const exportRoster = (format) => {
-    const exportType = currentExportType();
-    const typeLabel = SHEET_LABELS[exportType] || '花名册';
-    const periodText = isMonthlySummary(exportType) ? '月汇总'
-      : exportType==='summary' ? '日汇总' : period===0 ? '全天' : '第'+period+'节';
-    const fileBase=(exportType==='roster' && allGrades ? '全部年级' : grade||'教师')+typeLabel+'-'+(isMonthlySummary(exportType)?summaryMonth:date)+'-'+periodText;
-    const watermarkBox=root.querySelector('#aprd-export-watermark');
-    const watermarkInput=root.querySelector('#aprd-export-watermark-text');
-    watermarkOn=!!watermarkBox?.checked;
-    watermarkText=String(watermarkInput?.value||'').trim();
-    const watermark=watermarkOn?(watermarkText||((grade||'')+typeLabel)):'';
-    const result = isEditing(exportType) || (exportType==='leave' && !leaveOnlyDate) ? null : confirmedResult(exportType);
-    const entries = exportType==='summary' ? summaryRows() : exportType==='leave'
-      ? (result?.rows ?? leavesForSelection())
-      : TYPE[exportType] && worksheetEntries(exportType,isEditing(exportType));
-    const grid = (exportType==='summary'?null:result?.grid) || sheetExportGrid(exportType,entries);
+  const exportRoster = (format, {grid,fileBase,watermark}) => {
     const {headings, headers, rows} = splitAttendanceExportGrid(grid);
     const rowCount = rows.length;
     if(!rowCount){toast('当前表格没有符合条件的记录','warn');return;}
@@ -1126,7 +1112,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
         +'@media print{body{padding:0}}</style>'+watermarkHtml
         +headingHtml+'<table><thead><tr>'+headers.map(cell=>'<th>'+esc(cell)+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table>'
         +'<div class="aprd-print-foot">'+esc(timeText)+'</div>'
-        +'<script>window.onload=function(){window.print()}<\\/script></html>');
+        +'<script>window.addEventListener("load",()=>window.print())</script></html>');
       win.document.close();
       toast('已打开打印预览，可在弹窗里另存为 PDF','ok');
     }else if(format==='png'){
@@ -1136,7 +1122,6 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       toast('图片已生成'+(pages.length>1?'，共 '+pages.length+' 张':''),'ok');
       openPngPreview(pages, fileBase, rowCount, headings[2]||'', exportTime);
     }
-    const menu=root.querySelector('[data-roster-export-menu]');if(menu)menu.hidden=true;
   };
   const openRosterImport = () => {
     const deptList=[...new Set([...orgDepartments.map(item=>item.name),...rosterTeachers.map(deptOf),...Object.values(prefs.departments||{}).flat(),'高中部'].filter(Boolean))];
@@ -1152,6 +1137,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       +'<header class="aprd-imp-head"><div><h3>导入教师名单</h3>'
       +'<p>先选择归属部门、归属年级和学科，识别预览确认后才写入花名册，原有考勤记录不会被覆盖</p></div>'
       +'<div class="aprd-imp-head-actions"><button type="button" class="aprd-imp-tpl" data-import-template>↓ 下载 Excel 模板</button>'
+      +'<button type="button" data-import-export>导出报表</button>'
       +'<button type="button" class="aprd-imp-x" data-import-close aria-label="关闭">×</button></div></header>'
       +'<div class="aprd-imp-target"><span class="aprd-imp-target-lbl">导入目标</span>'
       +'<label>归属部门 <select id="aprd-import-dept">'+optHtml(deptList,importDept)+'</select></label>'
@@ -1195,6 +1181,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
     document.addEventListener('keydown',onDialogKeydown);
     dialog.addEventListener('click',(event)=>{if(event.target===dialog)close();});
     dialog.querySelectorAll('[data-import-close]').forEach(button=>button.onclick=close);
+    dialog.querySelector('[data-import-export]').onclick=()=>{close();root.querySelector('[data-roster-export-toggle]')?.click();};
     $('[data-import-template]').onclick=downloadRosterTemplate;
     const updateStatus=(message)=>{$('#aprd-import-status').textContent=message;};
     const setMode=(mode)=>{
@@ -1639,35 +1626,314 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
     periods[String(period)]=cur; d.__periods=periods; row.data=d;
     await persistAndReload('seat',t.rows);
   };
-  /* 六张表共用同一个批量导出面板，避免各页签样式、水印状态不一致。 */
-  const exportMenuHtml = (count) => '<div class="aprd-export-wrap"><button type="button" class="aprd-op aprd-export-toggle aprd-always-on" data-roster-export-toggle>↓ 导出<i class="aprd-caret" aria-hidden="true"></i></button>'
-    + '<div class="aprd-export-menu aprd-export-sheet" data-roster-export-menu hidden>'
-    + '<div class="aprd-export-sheet-head"><b>导出当前工作表</b><span>' + esc(tab==='roster' && allGrades ? '全部年级' : grade || '全部年级') + ' · 共 ' + count + ' 人</span></div>'
-    + '<div class="aprd-export-formats">'
-    + '<button type="button" data-roster-export="xlsx"><i class="aprd-export-ico xlsx">X</i><span><b>Excel 表格</b><small>.xlsx 可编辑</small></span></button>'
-    + '<button type="button" data-roster-export="csv"><i class="aprd-export-ico csv">C</i><span><b>CSV 文件</b><small>.csv 通用格式</small></span></button>'
-    + '<button type="button" data-roster-export="pdf"><i class="aprd-export-ico pdf">P</i><span><b>PDF 文档</b><small>打印另存 PDF</small></span></button>'
-    + '<button type="button" data-roster-export="png"><i class="aprd-export-ico png">图</i><span><b>PNG 图片</b><small>先预览再保存</small></span></button>'
-    + '</div><div class="aprd-export-divider"></div>'
-    + '<div class="aprd-export-sheet-foot">'
-    + '<label class="aprd-export-switch"><input type="checkbox" id="aprd-export-watermark" ' + (watermarkOn ? 'checked' : '') + '><span>导出带水印</span></label>'
-    + '<label class="aprd-export-field"><span>水印文案</span><input type="text" id="aprd-export-watermark-text" value="' + esc(watermarkText) + '" placeholder="留空默认：年级＋表名" ' + (watermarkOn ? '' : 'disabled') + '></label>'
-    + '</div></div></div>';
-  const currentExportType = () => ['seat', 'class', 'research', 'leave', 'summary'].includes(tab) ? tab : 'roster';
-  const worksheetState = (teacher,type,rows,useSeatDraft=isEditing(type)) => {
-    const published=objectValue(details.seat?.meta).workspace_confirmed?.[String(period)] || [];
+  const exportFormats = [
+    ['xlsx','Excel 表格','立即导出 Excel'], ['png','PNG 图片','预览并导出 PNG'],
+    ['pdf','PDF 文档','打印 / 导出 PDF'], ['csv','CSV 文件','立即导出 CSV'],
+  ];
+  const exportDefaults = () => ({
+    type:tab, grade:tab==='roster' && allGrades ? '' : grade, department, subject, search,
+    range:viewPeriod, date, month:summaryMonth, year:viewYear, period, format:'xlsx',
+  });
+  const exportDates = (selection) => {
+    if(selection.range==='day')return [selection.date,selection.date];
+    const prefix=selection.range==='month' ? selection.month : selection.year;
+    if(selection.range==='year')return [prefix+'-01-01',prefix+'-12-31'];
+    const [year,month]=prefix.split('-').map(Number);
+    const last=new Date(Date.UTC(year,month,0)).getUTCDate();
+    return [prefix+'-01',prefix+'-'+last];
+  };
+  const exportNames = (selection) => {
+    const label=TABS.find(([type])=>type===selection.type)[1];
+    const title=(selection.grade||'全部年级')+label;
+    const scope=[selection.department,selection.subject].filter(Boolean).join('-');
+    const time = selection.type==='roster' ? '' : ({
+      day:selection.date+'-'+(selection.type==='summary'?'日汇总':selection.period?'第'+selection.period+'节':'全天'),
+      month:selection.month+'-月累计', year:selection.year+'年-年累计',
+    })[selection.range];
+    return {title,fileBase:[title,scope,time].filter(Boolean).join('-').replace(/[<>:"/\\|?*]/g,'-')};
+  };
+  const exportMenuHtml = () => '<button type="button" class="aprd-op aprd-export-toggle aprd-always-on" data-roster-export-toggle>↓ 导出</button>';
+  const matchesExportPerson = (person, selection) =>
+    (!selection.department || deptOf(person)===selection.department)
+    && (!selection.subject || (person.subject||'未填学科')===selection.subject)
+    && (!selection.search || [person.name,person.subject,deptOf(person)].join(' ').toLowerCase().includes(selection.search.trim().toLowerCase()));
+  const exportQuery = (session, selectedGrade, selection) => {
+    const params=selection.range==='day' ? {sheet_date:selection.date}
+      : {month:selection.month,include_rows:'1'};
+    const key=JSON.stringify([selectedGrade,params]);
+    if(!session.cache.has(key)){
+      const request=api.get('/attendance',{grade:selectedGrade,...params});
+      session.cache.set(key,request);
+      request.catch(()=>session.cache.delete(key));
+    }
+    return session.cache.get(key);
+  };
+  const getExportDay = async (session, selectedGrade, selection) => {
+    if(selectedGrade===grade && selection.date===date)return details;
+    const key=JSON.stringify(['detail',selectedGrade,selection.date]);
+    if(!session.cache.has(key)){
+      const request=(async()=>{
+        const head=await exportQuery(session,selectedGrade,selection);
+        const entries=await Promise.all(Object.keys(TYPE).map(async type=>{
+          const table=keeperForDailySlot(head,selection.date,selectedGrade,type);
+          return [type,table ? await api.get('/attendance/'+encodeURIComponent(table.id)) : null];
+        }));
+        return Object.fromEntries(entries);
+      })();
+      session.cache.set(key,request);
+      request.catch(()=>session.cache.delete(key));
+    }
+    return session.cache.get(key);
+  };
+  const mergeExportMonths = (chunks) => {
+    const merged = new Map();
+    for(const rows of chunks)for(const row of rows){
+      const key = row.teacherId == null ? 'name:'+String(row.name||'').trim()+'|'+String(row.subject||'').trim() : 'id:'+row.teacherId;
+      const totals=merged.get(key)||{...row,seatPresent:0,classes:0,listens:0,research:0,leaveDays:0,leaveHours:0};
+      for(const field of ['seatPresent','classes','listens','research','leaveDays','leaveHours'])totals[field]+=Number(row[field])||0;
+      merged.set(key,totals);
+    }
+    return [...merged.values()].map((row,index)=>({...row,serial:index+1}));
+  };
+  const buildExportSelection = async (session, selection) => {
+    const {type,range}=selection;
+    const {title,fileBase}=exportNames(selection);
+    const people=rosterTeachers.filter(person=>(!selection.grade||(person.grade&&sameGrade(person.grade,selection.grade)))&&matchesExportPerson(person,selection));
+    const watermark=session.watermarkOn ? session.watermarkText.trim()||title : '';
+    if(type==='roster'){
+      const rows=people.map((person,index)=>[index+1,deptOf(person),person.grade,person.name,person.subject||'',
+        prefs.teacherMeta?.[String(person.id)]?.employmentStatus||(isOnDuty(person)?'在职':'停用'),hireDateOf(person),phoneOf(person),noteOf(person)]);
+      return {fileBase,watermark,grid:[[title],['共 '+rows.length+' 人'],['序号','归属部门','归属年级','姓名','学科','在职状态','入职时间','手机号','备注'],...rows]};
+    }
+    const [start,end]=exportDates(selection);
+    const selectedPeriod=type==='summary'||range!=='day' ? 0 : selection.period;
+    const selectedGrades=selection.grade?[selection.grade]:grades;
+    const parts=[];
+    const gradeOfLeave=(record)=>{
+      if(record.grade)return record.grade;
+      const candidates=rosterTeachers.filter(person=>person.name===(record.name||record.teacher) && (!record.subject||person.subject===record.subject));
+      return new Set(candidates.map(person=>person.grade)).size===1 ? candidates[0]?.grade : '';
+    };
+    const scopedLeaves=leaveRecords.filter(record=>{
+      if(record.status==='已撤销')return false;
+      if(selectedPeriod && record.source==='grid' && Number(record.source_period) && Number(record.source_period)!==selectedPeriod)return false;
+      const recordGrade=gradeOfLeave(record);
+      if(selection.grade && (!recordGrade || !sameGrade(recordGrade,selection.grade)))return false;
+      const matching=rosterTeachers.filter(person=>person.name===(record.name||record.teacher)
+        && (!recordGrade||sameGrade(person.grade,recordGrade)) && (!record.subject||person.subject===record.subject));
+      return matching.length ? matching.some(person=>people.includes(person))
+        : matchesExportPerson({...record,name:record.name||record.teacher},selection);
+    }).map(record=>{
+      const recordGrade=gradeOfLeave(record);
+      return {...record,grade:recordGrade ? grades.find(item=>sameGrade(item,recordGrade))||recordGrade : ''};
+    });
+    const periodRange=(selectedGrade,selectedDate)=>number=>resolvePeriodRange(number,selectedGrade,selectedDate);
+    if(type==='leave'){
+      const grid=buildAttendanceExportGrid({type,grade:selection.grade,date:start,endDate:end,period:selectedPeriod,
+        teachers:people,teacherMeta:prefs.teacherMeta,leaveRecords:scopedLeaves,resolvePeriodRange:periodRange(selection.grade,start)});
+      if(range!=='day')grid[1]=[start+' 至 '+end];
+      grid[2]=['请假 '+splitAttendanceExportGrid(grid).rows.length+' 条'];
+      return {fileBase,watermark,grid};
+    }
+    for(const selectedGrade of selectedGrades){
+      const list=people.filter(person=>person.grade&&sameGrade(person.grade,selectedGrade)&&Number(person.active??1)===1);
+      const gradeLeaves=scopedLeaves.filter(record=>record.grade&&sameGrade(record.grade,selectedGrade));
+      const options={grade:selectedGrade,date:start,period:selectedPeriod,teachers:list,leaveRecords:gradeLeaves,
+        teacherMeta:prefs.teacherMeta,resolvePeriodRange:periodRange(selectedGrade,start)};
+      if(range!=='day'){
+        const months=range==='month'?[selection.month] : Array.from({length:12},(_,index)=>selection.year+'-'+String(index+1).padStart(2,'0'));
+        const chunks=[];
+        for(let index=0;index<months.length;index+=3){
+          chunks.push(...await Promise.all(months.slice(index,index+3).map(async month=>{
+            const tables=await exportQuery(session,selectedGrade,{range:'month',month});
+            if(type==='summary' && tab==='summary' && months.length===1 && selectedGrade===grade && month===summaryMonth && isMonthlySummary(tab) && !monthly?.loading && !monthly?.error){
+              return summaryRows().filter(row=>list.some(person=>row.teacherId!=null ? String(row.teacherId)===String(person.id)
+                : row.name===person.name && (!row.subject||row.subject===person.subject)));
+            }
+            return summarizeAttendanceMonth({month,grade:selectedGrade,teachers:list,tables,leaveRecords:gradeLeaves});
+          })));
+        }
+        const summary=mergeExportMonths(chunks).filter(RANGE_FILTER[type]||(()=>true));
+        const statusFields={seat:SUMMARY_COUNT_FIELDS,class:SUMMARY_COUNT_FIELDS.filter(([key])=>['classes','listens'].includes(key)),research:SUMMARY_COUNT_FIELDS.filter(([key])=>key==='research')};
+        if(type==='summary'){
+          parts.push(buildAttendanceExportGrid({...options,type,summaryRows:summary}));
+        }else{
+          const fields=statusFields[type];
+          const rows=summary.map((row,index)=>[index+1,deptOf(row),selectedGrade,row.name,row.subject||'',
+            ...fields.map(([key])=>row[key]||0),formatLeaveDuration({days:row.leaveDays,hours:row.leaveHours})]);
+          parts.push([[title],[start+' 至 '+end],['共 '+rows.length+' 人'],
+            ['序号','归属部门','归属年级','姓名','学科',...fields.map(([,label])=>label),'请假时长'],...rows]);
+        }
+        continue;
+      }
+      const data=await getExportDay(session,selectedGrade,selection);
+      const current=selectedGrade===grade && start===date && (type==='summary'||selectedPeriod===period) && viewPeriod==='day';
+      const stored=objectValue(data[TYPE[type]||'seat']?.meta).workspace_results?.[type==='summary'?'summary':type+':'+selectedPeriod];
+      const result=current?(isEditing(type)?null:confirmedResult(type)):stored;
+      const matchEntry=({teacher})=>list.some(person=>teacher?.id!=null ? String(person.id)===String(teacher.id)
+        : person.name===teacher?.name && person.subject===teacher?.subject);
+      const dayRows={seatRows:current?getDraftRows('seat'):data.seat?.rows||[],
+        classRows:current?getDraftRows('class'):data.class?.rows||[],
+        researchRows:current?getDraftRows('research'):data.research?.rows||[]};
+      if(type==='class'||type==='research'){
+        options.worksheetEntries=Array.isArray(result?.rows)?result.rows.filter(matchEntry)
+          : current ? worksheetEntries(type,isEditing(type)).filter(matchEntry)
+          : list.map(teacher=>({teacher,state:worksheetState(teacher,type,dayRows[type+'Rows'],false,{
+              data,date:start,period:selectedPeriod,leaveRecords:gradeLeaves,seatRows:dayRows.seatRows,
+            })})).filter(({state})=>includedInWorksheet(state,type));
+      }
+      if(type==='summary'){
+        const source=current?summaryRows():result?.rows;
+        if(Array.isArray(source))options.summaryRows=source.filter(row=>list.some(person=>row.teacherId!=null
+          ?String(row.teacherId)===String(person.id):row.name===person.name&&(!row.subject||row.subject===person.subject)));
+      }
+      parts.push(buildAttendanceExportGrid({...options,...dayRows,type}));
+    }
+    if(parts.length===1 && range==='day')return {fileBase,watermark,grid:parts[0]};
+    const sections=parts.map(splitAttendanceExportGrid);
+    const headers=sections.find(section=>section.rows.length)?.headers||sections[0]?.headers||['序号','姓名'];
+    const rows=sections.flatMap(section=>section.rows.map(row=>headers.map(header=>row[section.headers.indexOf(header)]??'')));
+    rows.forEach((row,index)=>{row[0]=index+1;});
+    return {fileBase,watermark,grid:[[title],[range==='day'?start:start+' 至 '+end],['共 '+rows.length+' 人'],headers,...rows]};
+  };
+  const exportDialogHtml = () => {
+    if(!exportSession)return '';
+    const current=exportSession.selection;
+    const names=exportNames(current);
+    const option=(value,label,selected)=>'<option value="'+esc(value)+'"'+(String(value)===String(selected)?' selected':'')+'>'+esc(label)+'</option>';
+    const select=(name,label,values)=>'<label>'+label+'<select data-export-field="'+name+'">'+values
+      .map(([value,text])=>option(value,text,current[name])).join('')+'</select></label>';
+    const choices=(values,all)=>[['',all],...[...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-CN')).map(value=>[value,value])];
+    return `<dialog class="attendance-prd aprd-export-dialog" aria-labelledby="aprd-export-title">
+      <section class="aprd-editor">
+        <header><h3 id="aprd-export-title">导出报表</h3><div class="aprd-export-buttons"><button type="button" data-export-import>导入数据</button><button type="button" data-export-close aria-label="关闭">×</button></div></header>
+        <div class="aprd-export-controls">
+          <div class="aprd-export-caption"><b>选择导出的表</b><span data-export-count role="status"></span></div>
+          <div class="aprd-export-buttons">${TABS.map(([type,label])=>`<button type="button" data-export-type="${type}" aria-pressed="${type===current.type}">${label}</button>`).join('')}</div>
+          <div class="aprd-export-fields">
+            ${select('department','部门',choices([...orgDepartments.map(item=>item.name),...rosterTeachers.map(deptOf),current.department],'全部部门'))}
+            ${select('grade','年级',[['','全部年级'],...grades.map(value=>[value,value])])}
+            ${select('subject','学科',choices([...orgSubjects,...rosterTeachers.map(teacher=>teacher.subject||'未填学科'),current.subject],'全部学科'))}
+            <button type="button" data-export-reset>重置筛选</button>
+          </div>
+          <div class="aprd-export-fields" data-export-time>
+            <div class="aprd-export-buttons">${[['day','按日'],['month','按月'],['year','按年']].map(([range,label])=>`<button type="button" data-export-range="${range}" aria-pressed="${range===current.range}">${label}</button>`).join('')}</div>
+            <label data-export-date="day">日期<input type="date" data-export-field="date" value="${esc(current.date)}" required></label>
+            <label data-export-date="month">月份<input type="month" data-export-field="month" value="${esc(current.month)}" required></label>
+            <label data-export-date="year">年份<input type="number" min="1000" max="9999" step="1" data-export-field="year" value="${esc(current.year)}" required></label>
+            <div data-export-period>${select('period','节次',[[0,'全天'],...DEFAULT_PERIODS.map(item=>[item.no,item.label])])}</div>
+          </div>
+          ${current.search ? `<small data-export-inherited></small>` : ''}
+        </div>
+        <div class="aprd-export-formats">${exportFormats.map(([format,label])=>`<button type="button" data-export-format="${format}" aria-pressed="${format===current.format}">${label} · .${format}</button>`).join('')}</div>
+        <div class="aprd-export-watermark">
+          <label><input type="checkbox" id="aprd-export-watermark" ${exportSession.watermarkOn?'checked':''}> 图片和打印带水印</label>
+          <input type="text" id="aprd-export-watermark-text" aria-label="水印文案" value="${esc(exportSession.watermarkText)}" placeholder="默认水印：${esc(names.title)}">
+        </div>
+        <footer class="aprd-foot"><span data-export-file></span><button type="button" data-export-close>取消</button>
+          <button type="button" class="primary" data-export-confirm disabled>导出</button></footer>
+      </section>
+    </dialog>`;
+  };
+  const wireExportDialog = () => {
+    const dialog=root.querySelector('.aprd-export-dialog');
+    if(!dialog || !exportSession)return;
+    const session=exportSession;
+    const select=session.selection;
+    const confirm=root.querySelector('[data-export-confirm]');
+    const count=root.querySelector('[data-export-count]');
+    const file=root.querySelector('[data-export-file]');
+    const toggle=root.querySelector('#aprd-export-watermark');
+    const watermark=root.querySelector('#aprd-export-watermark-text');
+    const close=()=>{
+      exportSession=null;
+      dialog.close?.();
+      paint();
+      root.querySelector('[data-roster-export-toggle]')?.focus();
+    };
+    const refresh=async()=>{
+      const revision=++session.revision;
+      session.preview=null;
+      confirm.disabled=true;
+      const names=exportNames(select);
+      const periodVisible=select.type!=='roster' && select.type!=='summary' && select.range==='day';
+      root.querySelector('[data-export-time]').hidden=select.type==='roster';
+      root.querySelector('[data-export-period]').hidden=!periodVisible;
+      root.querySelectorAll('[data-export-date]').forEach(item=>{item.hidden=item.dataset.exportDate!==select.range;});
+      for(const [key,active] of [['type',select.type],['range',select.range],['format',select.format]]){
+        root.querySelectorAll('[data-export-'+key+']').forEach(item=>item.setAttribute('aria-pressed',String(item.getAttribute('data-export-'+key)===active)));
+      }
+      watermark.disabled=!session.watermarkOn || ['xlsx','csv'].includes(select.format);
+      toggle.disabled=['xlsx','csv'].includes(select.format);
+      watermark.placeholder='默认水印：'+names.title;
+      file.textContent=names.fileBase+'.'+select.format;
+      confirm.textContent=exportFormats.find(([format])=>format===select.format)[2];
+      const inherited=root.querySelector('[data-export-inherited]');
+      if(inherited)inherited.textContent=select.search ? '搜索：'+select.search : '';
+      const valid=select.type==='roster' || (select.range==='day' ? /^\d{4}-\d{2}-\d{2}$/.test(select.date)
+        : select.range==='month' ? /^\d{4}-(0[1-9]|1[0-2])$/.test(select.month) : /^[1-9]\d{3}$/.test(select.year));
+      if(!valid){count.textContent='请填写有效时间';return;}
+      count.textContent='正在计算导出范围…';
+      try{
+        const preview=await buildExportSelection(session,{...select});
+        if(exportSession!==session || revision!==session.revision || !dialog.isConnected)return;
+        session.preview=preview;
+        const length=splitAttendanceExportGrid(preview.grid).rows.length;
+        count.textContent='符合条件：'+length+(select.type==='leave'?' 条':' 人');
+        confirm.disabled=!length;
+      }catch(error){
+        if(exportSession===session && revision===session.revision && dialog.isConnected)count.textContent=attendanceErrorText(error);
+      }
+    };
+    for(const key of ['type','range','format']){
+      root.querySelectorAll('[data-export-'+key+']').forEach(button=>button.onclick=()=>{
+        select[key]=button.getAttribute('data-export-'+key);
+        return refresh();
+      });
+    }
+    root.querySelectorAll('[data-export-field]').forEach(field=>field.onchange=()=>{
+      const key=field.dataset.exportField;
+      select[key]=key==='period'?Number(field.value):field.value;
+      return refresh();
+    });
+    root.querySelector('[data-export-reset]').onclick=()=>{
+      Object.assign(select,{department:'',subject:'',search:'',grade:'',range:'day',date,
+        month:date.slice(0,7),year:date.slice(0,4),period:0});
+      root.querySelectorAll('[data-export-field]').forEach(field=>{field.value=String(select[field.dataset.exportField]);});
+      return refresh();
+    };
+    toggle.onchange=()=>{session.watermarkOn=toggle.checked;return refresh();};
+    watermark.oninput=()=>{session.watermarkText=watermark.value;return refresh();};
+    root.querySelectorAll('[data-export-close]').forEach(button=>button.onclick=close);
+    root.querySelector('[data-export-import]').onclick=()=>{close();const importer=root.querySelector('[data-roster-import],[data-summary-import]');if(importer)importer.click();else openRosterImport();};
+    dialog.addEventListener('cancel',event=>{event.preventDefault();close();});
+    dialog.addEventListener('click',event=>{if(event.target===dialog)close();});
+    confirm.onclick=()=>{
+      if(!session.preview)return;
+      watermarkOn=session.watermarkOn; watermarkText=session.watermarkText;
+      const data=session.preview;
+      const format=select.format;
+      close();
+      try{exportRoster(format,data);}
+      catch(error){toast(error.message||'导出失败','err');}
+    };
+    dialog.showModal?.();
+    return refresh();
+  };
+  const worksheetState = (teacher,type,rows,useSeatDraft=isEditing(type), context={data:details,date,period,leaveRecords}) => {
+    const published=objectValue(context.data.seat?.meta).workspace_confirmed?.[String(context.period)] || [];
     const inherited=useSeatDraft
-      ? deriveTableGridState(teacher,'seat',getDraftRows('seat'),{leaveRecords,date,period})
+      ? deriveTableGridState(teacher,'seat',getDraftRows('seat'),context)
       : published.find(row=>row?.id===String(teacher.id)) || {};
-    const own=deriveTableGridState(teacher,type,rows,{leaveRecords,date,period});
+    const own=deriveTableGridState(teacher,type,rows,context);
     const mark=rows.find(row=>!rowData(row).__deleted && matchesGridTeacher(row,teacher)
-      && rowData(row).__teacherGrid?.[String(period)]);
-    const overrides=rowData(mark).__teacherGrid?.[String(period)]?.workspaceFields || [];
+      && rowData(row).__teacherGrid?.[String(context.period)]);
+    const overrides=rowData(mark).__teacherGrid?.[String(context.period)]?.workspaceFields || [];
     const status = key => overrides.includes(key) || own[key]==='y' || own[key]==='n'
       ? own[key] : inherited[key] || 'u';
     const listeners=type==='class' ? [...new Set(rows.flatMap(row=>{
       const data=rowData(row),record=data.__classRecord;
-      return !data.__deleted && record && Number(record.period??period)===period && matchesGridTeacher(row,teacher)
+      return !data.__deleted && record && Number(record.period??context.period)===context.period && matchesGridTeacher(row,teacher)
         ? record.listeners || [] : [];
     }))] : [];
     return {
@@ -2242,20 +2508,8 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       const chunks = await Promise.all(rangeMonths().map(month =>
         api.get('/attendance', { grade:selectedGrade, month, include_rows:'1' })));
       if (rangeState !== state || grade !== selectedGrade) return;
-      const merged = new Map();
-      rangeMonths().forEach((month,index)=>{
-        const rows = summarizeAttendanceMonth({month,grade:selectedGrade,teachers:roster,
-          tables:chunks[index],leaveRecords:leaves});
-        for (const row of rows) {
-          const id = row.teacherId == null
-            ? 'name:'+String(row.name||'').trim()+'|'+String(row.subject||'').trim() : 'id:'+row.teacherId;
-          const acc = merged.get(id) || { ...row, seatPresent:0, classes:0, listens:0, research:0, leaveDays:0, leaveHours:0 };
-          for (const field of ['seatPresent','classes','listens','research','leaveDays','leaveHours'])
-            acc[field] += Number(row[field]) || 0;
-          merged.set(id, acc);
-        }
-      });
-      state.rows = [...merged.values()].map((row,index)=>({ ...row, serial:index+1 }));
+      state.rows=mergeExportMonths(rangeMonths().map((month,index)=>
+        summarizeAttendanceMonth({month,grade:selectedGrade,teachers:roster,tables:chunks[index],leaveRecords:leaves})));
     } catch (error) {
       if (rangeState === state) state.error = attendanceErrorText(error);
     } finally {
@@ -2314,7 +2568,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       + '<b>' + esc(rangeLabel()) + '</b><span>' + esc(grade) + '</span>'
       + '<span class="aprd-batch-period">' + esc(months[0] + ' 至 ' + months[months.length - 1]) + '</span></div>'
       + '<div class="aprd-batch-side"><span class="aprd-batch-note">按'
-      + (viewPeriod === 'year' ? '年' : '月') + '累计，只读回看；逐格登记与批量导入导出请切回「按日」</span></div></div>';
+      + (viewPeriod === 'year' ? '年' : '月') + '累计，只读回看；逐格登记与批量导入请切回「按日」</span></div></div>';
   };
   const renderPage = () => {
     const rangeView = isRangeView(tab);
@@ -2399,7 +2653,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       +'<span class="aprd-ctrl-title">'+title+'</span>'+modeBadge
       +(isRoster||rangeView?'':sheetStatusHtml(tab,locked))
       +(topMeta?'<span class="aprd-ctrl-meta">'+topMeta+'</span>':'')
-      +'<div class="aprd-top-actions">'+(tabCorner&&!rangeView?tabCorner:'')+mainEditBtns+'</div></div>'
+      +'<div class="aprd-top-actions">'+(tabCorner&&!rangeView?tabCorner:exportMenuHtml())+mainEditBtns+'</div></div>'
       +'<div class="aprd-ctrl-filters">'
       +'<div class="aprd-filter-row">'
       +'<form class="aprd-search-form" id="aprd-search-form"><span class="aprd-search-box">'
@@ -2423,7 +2677,7 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       +'<div class="aprd-panel-head"><h3 id="aprd-table-title">'+esc(panelTitle)+'</h3>'+panelPeriodHtml+'</div>'
       +'<nav class="aprd-tabs aprd-tabs-hidden" hidden aria-hidden="true">'+TABS.map(([id,label])=>'<button data-tab="'+id+'" class="'+(tab===id?'on':'')+'">'+label+'</button>').join('')+'</nav>'
       +batch+content+'</section>'
-      +'<footer class="aprd-maintenance"><a href="#/attendance/organization">基础库</a></footer></div></div>';
+      +'<footer class="aprd-maintenance"><a href="#/attendance/organization">基础库</a></footer></div></div>'+exportDialogHtml();
     root.querySelector('[data-scroll-dirty]')?.addEventListener('click',()=>{
       const row=root.querySelector('.aprd-dirty')?.closest('tr');
       if(!row)return;
@@ -2786,20 +3040,12 @@ export async function renderAttendancePRD(root, { grade: initialGrade = '', tab:
       rosterImportButton.type='button';
       rosterImportButton.addEventListener('click',(event)=>{event.preventDefault();openRosterImport();});
     }
-    root.querySelector('[data-roster-export-toggle]')?.addEventListener('click',()=>{
-      const menu=root.querySelector('[data-roster-export-menu]');
-      if(menu)menu.hidden=!menu.hidden;
+    root.querySelector('[data-roster-export-toggle]')?.addEventListener('click',async()=>{
+      if(!await flushBeforeSwitch())return;
+      exportSession={selection:exportDefaults(),cache:new Map(),watermarkOn,watermarkText,revision:0};
+      paint();
     });
-    root.querySelectorAll('[data-roster-export]').forEach(button=>button.addEventListener('click',()=>exportRoster(button.dataset.rosterExport)));
-    const watermarkToggle=root.querySelector('#aprd-export-watermark');
-    const watermarkInput=root.querySelector('#aprd-export-watermark-text');
-    watermarkToggle?.addEventListener('change',()=>{
-      watermarkOn=watermarkToggle.checked;
-      if(!watermarkInput)return;
-      watermarkInput.disabled=!watermarkOn;
-      if(watermarkOn)watermarkInput.focus();
-    });
-    watermarkInput?.addEventListener('input',()=>{watermarkText=watermarkInput.value;});
+    wireExportDialog();
     /* 在整份名单里找人：花名册现在也列停用的人，只在在职名单里找会「点了没反应」。 */
     root.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{
       const t=(tab==='roster'?rosterScope():allTeachers).find(x=>String(x.id)===b.dataset.edit);if(!t)return;

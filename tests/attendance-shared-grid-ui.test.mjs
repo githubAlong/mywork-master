@@ -21,6 +21,9 @@ class Element {
     }
   }
   addEventListener(type,handler) { this.handlers[type]=handler; }
+  get isConnected() { return true; }
+  getAttribute(name) { return this.attributes[name]??null; }
+  setAttribute(name,value) { this.attributes[name]=value; }
   focus() { this.focused=true; }
   showPicker() { this.pickerOpened=true; }
   setSelectionRange() {}
@@ -55,6 +58,7 @@ class Root {
   querySelectorAll(selector) {
     if(selector.includes(',')) return [...new Set(selector.split(',').flatMap(part=>this.querySelectorAll(part)))];
     return (this.elements||[]).filter(element=>{
+      if(selector.startsWith('.')) return (element.attributes.class||'').split(' ').includes(selector.slice(1));
       if(selector.startsWith('#')) return element.attributes.id===selector.slice(1);
       const attr=selector.match(/^\[([\w-]+)(?:="([^"]*)")?\]$/);
       return attr ? attr[1] in element.attributes && (attr[2]===undefined||element.attributes[attr[1]]===attr[2])
@@ -438,13 +442,15 @@ test('请假时段按 24 小时制显示，页面里不再出现上午/下午',a
   assert.match(source,/dayParts\.map\(part=>\(\{value:part\.label/);
 });
 
-test('按月按年回看时收掉按日的批量入口，顶部换成累计区间',async()=>{
+test('按月按年可以导出累计报表，顶部保留累计区间',async()=>{
   const {root}=await setup();
   await selectTable(root,'seat');
   assert.ok(root.querySelector('[data-roster-export-toggle]'),'按日仍要能批量导出');
   for(const period of ['month','year']) {
     await switchPeriod(root,period);
-    assert.equal(root.querySelector('[data-roster-export-toggle]'),null,'按'+period+'导的是当天那份，不能留这个入口');
+    await root.querySelector('[data-roster-export-toggle]').click();
+    assert.equal(root.querySelector('[data-export-range="'+period+'"]').getAttribute('aria-pressed'),'true');
+    await root.querySelector('[data-export-close]').click();
     assert.equal(root.querySelector('[data-roster-import]'),null,'按'+period+'是只读回看，不给批量导入');
     assert.match(root.innerHTML,/累计区间/);
     assert.doesNotMatch(root.innerHTML,/当前批次/,'累计视图不该再显示某一天的批次条');
@@ -709,7 +715,8 @@ test('工作表导出和生成操作针对当前页签，导出的列及勾选�
   assert.equal(saved.class.confirm_state,'confirmed');
   assert.ok(root.querySelector('[data-edit-work-record="1"]'));
   assert.ok(root.querySelector('[data-delete-work-record="1"]'));
-  await root.querySelector('[data-roster-export="xlsx"]').click();
+  await root.querySelector('[data-roster-export-toggle]').click();
+  await root.querySelector('[data-export-confirm]').click();
   const grid=exportedGrids[0];
   /* 三级标题（表名 / 日期节次时段 / 人数统计）占前 3 行，表头在第 4 行 */
   assert.match(grid[0][0],/上课表/);
@@ -888,3 +895,34 @@ test('花名册自动填入通讯录已有的教师手机号，不在花名册�
   );
 });
 
+
+
+test('导出筛选以实际行数为准并独立于主页面',async()=>{
+  const {root,exportedGrids}=await setup();
+  await root.querySelector('[data-roster-export-toggle]').click();
+  assert.equal(root.querySelector('[data-export-count]').textContent,'符合条件：2 人');
+  await root.querySelector('[data-export-field="subject"]').change('数学');
+  assert.equal(root.querySelector('[data-export-count]').textContent,'符合条件：1 人');
+  await root.querySelector('[data-export-field="department"]').change('其他部门');
+  assert.equal(root.querySelector('[data-export-confirm]').disabled,true);
+  await root.querySelector('[data-export-close]').click();
+  assert.equal(root.querySelector('.aprd-export-dialog'),null);
+  assert.equal(root.querySelector('#aprd-department').value,'');
+  assert.equal(exportedGrids.length,0);
+});
+
+test('跨月请假按年只导出一条，按月包含和所选月份重叠的记录',async()=>{
+  const {root,exportedGrids}=await setup({settings:{attendanceWorkspace:{leaves:[{
+    id:'cross-month',name:'李老师',subject:'语文',grade:'高一',type:'事假',start_date:'2026-08-29',end_date:'2026-09-02',
+  }]}}});
+  for(const range of ['month','year']){
+    await root.querySelector('[data-roster-export-toggle]').click();
+    await root.querySelector('[data-export-type="leave"]').click();
+    await root.querySelector('[data-export-range="'+range+'"]').click();
+    await root.querySelector('[data-export-field="'+range+'"]').change(range==='month'?'2026-09':'2026');
+    assert.equal(root.querySelector('[data-export-count]').textContent,'符合条件：1 条');
+    await root.querySelector('[data-export-confirm]').click();
+  }
+  assert.equal(exportedGrids.length,2);
+  assert.ok(exportedGrids.every(grid=>grid[4][3]==='李老师'&&grid[4][7]==='2026-09-02'));
+});

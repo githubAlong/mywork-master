@@ -819,7 +819,7 @@ const exportLeaveDuration = record => {
  * 列头仍按页签分类，不做成统一的花名册式列。
  */
 export function buildAttendanceExportGrid({
-  type = 'seat', grade = '', date = '', period = 1, teachers = [],
+  type = 'seat', grade = '', date = '', endDate = date, period = 1, teachers = [],
   seatRows = [], classRows = [], researchRows = [], leaveRecords = [],
   teacherMeta = {}, resolvePeriodRange = () => [], includeUnlisted = true, worksheetEntries = null, summaryRows = null,
   summaryMonth = '',
@@ -1057,19 +1057,21 @@ export function buildAttendanceExportGrid({
   }
 
   if (type === 'leave') {
-    const entries = activeLeavesFor(leaveRecords, date).filter(record => {
-      const name = exportName(record);
-      if (!name) return false;
-      const teacher = teacherByName.get(name);
-      const recordGrade = String(record.grade || teacher?.grade || (teacher ? grade : ''));
-      return !grade || recordGrade === String(grade);
-    }).slice().sort((a, b) => String(a.start_date || '').localeCompare(String(b.start_date || ''))
+    const teacherFor = record => people.find(teacher => String(teacher.name || '').trim() === exportName(record)
+      && (!record.grade || teacher.grade === record.grade) && (!record.subject || teacher.subject === record.subject));
+    const entries = leaveRecords.filter(record => {
+      const start = String(record.start_date || record.from || '');
+      const end = String(record.end_date || record.to || start);
+      const recordGrade = String(record.grade || teacherFor(record)?.grade || '');
+      return start && start <= endDate && end >= date && record.status !== '已撤销'
+        && exportName(record) && (!grade || recordGrade === String(grade));
+    }).sort((a, b) => String(a.start_date || '').localeCompare(String(b.start_date || ''))
       || exportName(a).localeCompare(exportName(b), 'zh-CN'));
     const rows = entries.map((record, index) => {
       const name = exportName(record);
-      const teacher = teacherByName.get(name);
+      const teacher = teacherFor(record);
       return [
-        index + 1, departmentOf(teacher) || record.department || '高中部',
+        index + 1, teacher ? departmentOf(teacher) : (record.department || '高中部'),
         gradeOf(teacher, record), name, teacher?.subject || record.subject || '',
         record.type || '未填写', record.start_date || '', record.end_date || record.start_date || '',
         exportLeavePeriod(record) || '—', exportLeaveDuration(record),
@@ -1078,7 +1080,7 @@ export function buildAttendanceExportGrid({
     });
     /* 用户 11-15 需求：请假表只统计请假人员，不再补未请假名单 */
     const numbered = rows.map((row, index) => [index + 1, ...row.slice(1)]);
-    const statsLine = '请假 ' + entries.length + ' 人';
+    const statsLine = '请假 ' + entries.length + (endDate===date ? ' 人' : ' 条');
     return [...heading(statsLine), EXPORT_HEADERS.leave, ...numbered];
   }
 
