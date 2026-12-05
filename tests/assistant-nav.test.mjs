@@ -17,7 +17,7 @@ test('小助手：7 个二级导航顺序、文案与一级分组，回收站保
   assert.equal(assistant.label, '小助手');
   assert.deepEqual(assistant.sub.map((s) => [s.id, s.label]), [
     ['selfstudy', '任务'], ['textbook', '教材'], ['pick', '点名'],
-    ['mystery', '盲盒'], ['misconduct', '违纪'], ['bulletin', '留言板'], ['countdown', '倒计时管理'],
+    ['mystery', '盲盒'], ['misconduct', '违纪'], ['bulletin', '留言板'], ['countdown', '倒计时'],
   ]);
   assert.equal(assistant.default, ASSISTANT_DEFAULT, '点一级标题应进「任务」');
   assert.equal(NAV.filter((n) => n.id === 'materials').length, 1);
