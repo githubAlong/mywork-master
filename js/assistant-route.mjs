@@ -5,7 +5,7 @@
 export const ASSISTANT_ROOT = 'materials';
 export const ASSISTANT_DEFAULT = 'selfstudy';
 export const ASSISTANT_TABS = Object.freeze([
-  'selfstudy', 'textbook', 'pick', 'mystery', 'misconduct', 'bulletin',
+  'selfstudy', 'textbook', 'pick', 'mystery', 'misconduct', 'bulletin', 'countdown',
 ]);
 
 /* 返回归一化后的路径；不需要跳转时原样返回。

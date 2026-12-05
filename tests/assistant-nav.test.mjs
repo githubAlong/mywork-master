@@ -6,7 +6,7 @@ const read = (p) => readFile(new URL(`../${p}`, import.meta.url), 'utf8');
 const R = await import('../js/assistant-route.mjs');
 const { ASSISTANT_TABS, ASSISTANT_ROOT, ASSISTANT_DEFAULT, normalizeAssistantRoute } = R;
 
-test('小助手：6 个二级导航顺序、文案与一级分组，回收站保持一级', async () => {
+test('小助手：7 个二级导航顺序、文案与一级分组，回收站保持一级', async () => {
   const ui = await read('js/ui.js');
   const literal = /export const NAV = (\[[\s\S]*?\n\]);/.exec(ui)?.[1];
   assert.ok(literal, '找不到 NAV 定义');
@@ -17,7 +17,7 @@ test('小助手：6 个二级导航顺序、文案与一级分组，回收站保
   assert.equal(assistant.label, '小助手');
   assert.deepEqual(assistant.sub.map((s) => [s.id, s.label]), [
     ['selfstudy', '任务'], ['textbook', '教材'], ['pick', '点名'],
-    ['mystery', '盲盒'], ['misconduct', '违纪'], ['bulletin', '留言板'],
+    ['mystery', '盲盒'], ['misconduct', '违纪'], ['bulletin', '留言板'], ['countdown', '倒计时'],
   ]);
   assert.equal(assistant.default, ASSISTANT_DEFAULT, '点一级标题应进「任务」');
   assert.equal(NAV.filter((n) => n.id === 'materials').length, 1);
@@ -55,10 +55,11 @@ test('小助手：路由接线、页面分发与缓存版本齐全', async () =>
   assert.match(main, /ASSISTANT_TABS\.includes\(seg\)/, '首屏模块映射要用共用清单');
   assert.match(main, /ASSISTANT_ROOT/, '新地址首屏要加载 work.js');
 
-  /* 6 个页面只是换了入口，页面本身仍走原来的渲染函数 */
+  assert.match(work, /if \(t === 'countdown'\) return renderClassroomCountdown\(body\)/);
+  assert.match(sw, /\.\/js\/classroom-countdown\.js/);
   assert.match(work, /m\.renderSelfstudyBody\(body\)/, '任务页保持原自习管理内容');
   assert.doesNotMatch(work, /studentTab: 'checkin'/, '任务页不能切成学生签到面板');
-  for (const tab of ASSISTANT_TABS.filter((x) => x !== 'selfstudy')) {
+  for (const tab of ASSISTANT_TABS.filter((x) => x !== 'selfstudy' && x !== 'countdown')) {
     assert.match(work, new RegExp(`renderStudentModule\\(body, '${tab}'\\)`), `${tab} 页面分发不能丢`);
   }
   const cache = /const CACHE = 'wb-v(\d+)-([a-z0-9-]+)'/.exec(sw);

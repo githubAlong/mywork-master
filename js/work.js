@@ -15,6 +15,7 @@ import { syncMaterialSharing } from './material-sharing.mjs';
 import { readXlsx, readDelimited } from './xlsx-lite.js';
 import { PUNISH_SEEDS } from './punish-seeds.mjs';
 import { attendanceTabOf } from './attendance-tab-route.mjs';
+import { renderClassroomCountdown } from './classroom-countdown.js';
 
 const M = (d = new Date()) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
 /* 备注字段统一生成器。
@@ -187,6 +188,7 @@ registerView(async function materials(main, { tab }) {
     mystery: ['盲盒', '学生端「盲盒」：点一下随机弹一个任务，这一轮不重复'],
     misconduct: ['违纪', '学生端「违纪」：学生提交的违纪情况，这里查看与编辑'],
     bulletin: ['留言板', '查看学生留言并回复，学生可在留言板查看教师回复'],
+    countdown: ['倒计时', ''],
   }[t] || ['小助手', '学生端互动工具统一管理：自习、教材、点名、盲盒'];
 
   main.innerHTML = '<div id="materials-body"></div>';
@@ -207,6 +209,7 @@ registerView(async function materials(main, { tab }) {
   if (t === 'mystery') return renderStudentModule(body, 'mystery');
   if (t === 'misconduct') return renderStudentModule(body, 'misconduct');
   if (t === 'bulletin') return renderStudentModule(body, 'bulletin');
+  if (t === 'countdown') return renderClassroomCountdown(body);
   return renderMaterials(body);
 });
 

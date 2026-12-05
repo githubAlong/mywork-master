@@ -142,6 +142,7 @@ export const NAV = [
     { id: 'mystery', label: '盲盒', icon: 'gift' },
     { id: 'misconduct', label: '违纪', icon: 'alert' },
     { id: 'bulletin', label: '留言板', icon: 'chat' },
+    { id: 'countdown', label: '倒计时', icon: 'clock' },
   ] },
   { id: 'recycle', label: '回收站', icon: 'trash' },
   { id: 'me', label: '我的', icon: 'me' },

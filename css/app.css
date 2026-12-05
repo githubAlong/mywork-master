@@ -5173,3 +5173,25 @@ textarea::placeholder {
   .rm-head { grid-template-columns: 1fr 1fr; }
   .rm-meta { grid-column: 1 / -1; flex-direction: row; align-items: baseline; justify-content: space-between; width: 100%; }
 }
+
+.classroom-countdown {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  max-width: 620px;
+  margin-inline: auto;
+  padding-block: clamp(24px, 5vw, 48px);
+}
+.classroom-countdown-time {
+  color: var(--text);
+  font-size: clamp(3rem, 12vw, 6rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.classroom-countdown-status { font-size: .875rem; }
+.classroom-countdown-complete { color: var(--red); font-weight: 700; }
+.classroom-countdown-fields, .classroom-countdown-actions { justify-content: center; gap: 10px; }
+.classroom-countdown-fields .field { width: 6rem; margin: 0; }
+.classroom-countdown-fields .field-label { font-size: .875rem; }
+.classroom-countdown-actions .btn { min-width: 78px; }

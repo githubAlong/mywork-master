@@ -31,7 +31,7 @@
 
 /* 版本号改动 = 全量换缓存。
    每次发布只要改这里一个地方，activate 会把旧缓存整个删掉。 */
-const CACHE = 'wb-v447-storage-full-login';
+const CACHE = 'wb-v448-classroom-countdown';
 
 /* 【只列真实存在的文件】
    这份清单必须和 index.html 及 js/ 目录的实际内容对得上。
@@ -102,6 +102,7 @@ const ASSETS = [
   './js/weather-location.mjs',
   './js/weather-view.mjs',
   './js/work.js',
+  './js/classroom-countdown.js',
   './js/punish-seeds.mjs',
   './js/material-sharing.mjs',
   './js/material-compress.mjs',
