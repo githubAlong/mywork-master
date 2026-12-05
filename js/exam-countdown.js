@@ -138,35 +138,35 @@ export function mountExamCountdown(container, { policy, savePolicy } = {}) {
       </div>
 
       <div class="ecd-layout">
-      <section class="ecd-card" id="ecd-card" aria-label="倒计时显示">
-        <div class="ecd-status-row">
-          <span class="ecd-status" id="ecd-status"><span class="ecd-dot"></span><span id="ecd-status-text">准备就绪</span></span>
-          <span class="ecd-shortcut-hint">Space 开始/暂停 · R 重置 · F 全屏</span>
-        </div>
-
-        <div class="ecd-display">
-          <div class="ecd-display-label" id="ecd-dial-label">剩余时间</div>
-          <div class="ecd-time" id="ecd-time" role="timer">00:05:00</div>
-          <div class="ecd-progress" aria-hidden="true"><div id="ecd-bar"></div></div>
-        </div>
-
-        <div class="ecd-done-banner" id="ecd-done-banner">⏰ 考试结束，请停止作答</div>
-
-        <div class="ecd-controls">
-          <button type="button" class="ecd-btn ecd-btn-main" id="ecd-main-btn">▶ 开始</button>
-          <button type="button" class="ecd-btn" id="ecd-reset-btn">重置</button>
-          <button type="button" class="ecd-btn" id="ecd-fs-btn">⛶ 全屏</button>
-        </div>
-
-      </section>
-
-      <section class="ecd-settings" aria-label="倒计时设置">
+      <div class="ecd-timer-column">
         <div class="ecd-sec">
           <div class="ecd-sec-title">快捷设置</div>
           <div class="ecd-presets" id="ecd-presets">
             ${PRESETS.map((p, i) => `<button type="button" class="ecd-chip${i === 0 ? ' on' : ''}" data-sec="${p.sec}">${p.label}</button>`).join('')}
           </div>
         </div>
+
+        <section class="ecd-card" id="ecd-card" aria-label="倒计时显示">
+          <div class="ecd-status-row">
+            <span class="ecd-status" id="ecd-status"><span class="ecd-dot"></span><span id="ecd-status-text">准备就绪</span></span>
+            <span class="ecd-shortcut-hint">Space 开始/暂停 · R 重置 · F 全屏</span>
+          </div>
+
+          <div class="ecd-display">
+            <div class="ecd-display-label" id="ecd-dial-label">剩余时间</div>
+            <div class="ecd-time" id="ecd-time" role="timer">00:05:00</div>
+            <div class="ecd-progress" aria-hidden="true"><div id="ecd-bar"></div></div>
+          </div>
+
+          <div class="ecd-done-banner" id="ecd-done-banner">⏰ 考试结束，请停止作答</div>
+
+          <div class="ecd-controls">
+            <button type="button" class="ecd-btn ecd-btn-main" id="ecd-main-btn">▶ 开始</button>
+            <button type="button" class="ecd-btn" id="ecd-reset-btn">重置</button>
+            <button type="button" class="ecd-btn" id="ecd-fs-btn">⛶ 全屏</button>
+          </div>
+
+        </section>
 
         <div class="ecd-sec">
           <div class="ecd-sec-title">自定义时间</div>
@@ -197,7 +197,9 @@ export function mountExamCountdown(container, { policy, savePolicy } = {}) {
             </div>
           </div>
         </div>
+      </div>
 
+      <section class="ecd-settings" aria-label="倒计时设置">
         <div class="ecd-sec ecd-exam">
           <div class="ecd-sec-title">考试安排</div>
           <div class="ecd-exam-grid">
