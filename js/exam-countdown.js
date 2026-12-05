@@ -1,6 +1,5 @@
 /* 考试倒计时模块（多班通用，可嵌入学生端任意页面） */
 const STORAGE_KEY = 'wb_exam_countdown_v1';
-const CIRCUMFERENCE = 2 * Math.PI * 105; // r=105 -> ~659.734
 
 const PRESETS = [
   { label: '5 分钟', sec: 300 },
@@ -46,7 +45,7 @@ function parseTimeRangeSec(startStr, endStr) {
 }
 
 function loadPrefs() {
-  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); }
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {}; }
   catch { return {}; }
 }
 
@@ -91,10 +90,9 @@ function speakNotice(text) {
   } catch {}
 }
 
-export function mountExamCountdown(container, { defaultClass = '' } = {}) {
+export function mountExamCountdown(container) {
   const saved = loadPrefs();
-  const defaultSlogan = saved.slogan
-    || (defaultClass ? `${defaultClass} 沉着应考，全力以赴！` : '沉着应考，全力以赴！考试加油！');
+  const defaultSlogan = saved.slogan || '沉着应考，全力以赴！考试加油！';
 
   const state = {
     totalSec: 300,
@@ -109,7 +107,8 @@ export function mountExamCountdown(container, { defaultClass = '' } = {}) {
     exam15: saved.exam15 !== false,
     warned15: false,
     colorId: saved.colorId || 'mono',
-    theme: saved.theme || (document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'),
+    theme: ['light', 'dark'].includes(saved.theme) ? saved.theme
+      : document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light',
     timer: null,
     endAt: 0,
     origTitle: document.title,
@@ -126,34 +125,22 @@ export function mountExamCountdown(container, { defaultClass = '' } = {}) {
           </div>
           <div>
             <h2 class="ecd-title">考试倒计时</h2>
-            <p class="ecd-sub">沉着应考，把握每一分</p>
           </div>
         </div>
         <button type="button" class="ecd-icon-btn" id="ecd-theme-btn" title="切换深浅色" aria-label="切换深浅色">◐</button>
       </div>
 
-      <div class="ecd-card" id="ecd-card">
+      <div class="ecd-layout">
+      <section class="ecd-card" id="ecd-card" aria-label="倒计时显示">
         <div class="ecd-status-row">
           <span class="ecd-status" id="ecd-status"><span class="ecd-dot"></span><span id="ecd-status-text">准备就绪</span></span>
           <span class="ecd-shortcut-hint">Space 开始/暂停 · R 重置 · F 全屏</span>
         </div>
 
-        <div class="ecd-dial">
-          <svg viewBox="0 0 244 244" aria-hidden="true">
-            <defs>
-              <linearGradient id="ecd-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#007aff"/>
-                <stop offset="100%" stop-color="#af52de"/>
-              </linearGradient>
-            </defs>
-            <circle class="ecd-track" cx="122" cy="122" r="105"/>
-            <circle class="ecd-bar" id="ecd-bar" cx="122" cy="122" r="105" stroke="url(#ecd-grad)"
-              stroke-dasharray="${CIRCUMFERENCE.toFixed(3)}" stroke-dashoffset="0"/>
-          </svg>
-          <div class="ecd-dial-center">
-            <div class="ecd-time" id="ecd-time">00:05:00</div>
-            <div class="ecd-dial-label" id="ecd-dial-label">剩余时间</div>
-          </div>
+        <div class="ecd-display">
+          <div class="ecd-display-label" id="ecd-dial-label">剩余时间</div>
+          <div class="ecd-time" id="ecd-time" role="timer">00:05:00</div>
+          <div class="ecd-progress" aria-hidden="true"><div id="ecd-bar"></div></div>
         </div>
 
         <div class="ecd-done-banner" id="ecd-done-banner">⏰ 考试结束，请停止作答</div>
@@ -164,6 +151,9 @@ export function mountExamCountdown(container, { defaultClass = '' } = {}) {
           <button type="button" class="ecd-btn" id="ecd-fs-btn">⛶ 全屏</button>
         </div>
 
+      </section>
+
+      <section class="ecd-settings" aria-label="倒计时设置">
         <div class="ecd-sec">
           <div class="ecd-sec-title">快捷设置</div>
           <div class="ecd-presets" id="ecd-presets">
@@ -201,8 +191,8 @@ export function mountExamCountdown(container, { defaultClass = '' } = {}) {
           </div>
         </div>
 
-        <div class="ecd-sec">
-          <div class="ecd-sec-title">考试安排 · 按起止时间自动倒计时</div>
+        <div class="ecd-sec ecd-exam">
+          <div class="ecd-sec-title">考试安排</div>
           <div class="ecd-exam-grid">
             <div class="ecd-field full">
               <label for="ecd-es-subject">考试科目（可选）</label>
@@ -217,7 +207,7 @@ export function mountExamCountdown(container, { defaultClass = '' } = {}) {
               <input class="ecd-input" id="ecd-es-end" type="time" value="11:00">
             </div>
             <div class="ecd-field full">
-              <label for="ecd-es-slogan">全屏顶部标语（各班可自定义）</label>
+              <label for="ecd-es-slogan">全屏顶部标语（可选）</label>
               <input class="ecd-input" id="ecd-es-slogan" maxlength="32" placeholder="如：高二(5)班考试加油！">
             </div>
           </div>
@@ -228,6 +218,7 @@ export function mountExamCountdown(container, { defaultClass = '' } = {}) {
         </div>
 
         <div class="ecd-sec">
+          <div class="ecd-sec-title">提醒设置</div>
           <div class="ecd-sw-list">
             <label class="ecd-sw">
               <span>提示音</span>
@@ -250,6 +241,7 @@ export function mountExamCountdown(container, { defaultClass = '' } = {}) {
             ${COLOR_THEMES.map((c) => `<button type="button" class="ecd-cdot${c.id === state.colorId ? ' on' : ''}" data-c="${c.id}" title="${c.name}" aria-label="${c.name}" style="background:${c.grad}"></button>`).join('')}
           </div>
         </div>
+      </section>
       </div>
     </div>
   `;
@@ -311,6 +303,8 @@ export function mountExamCountdown(container, { defaultClass = '' } = {}) {
   const fsToggle = fsOverlay.querySelector('#ecd-fs-toggle');
 
   esSubject.value = state.subject;
+  esStart.value = saved.startTime || '09:00';
+  esEnd.value = saved.endTime || '11:00';
   esSlogan.value = state.slogan;
 
   function applyColor(id) {
@@ -352,7 +346,7 @@ export function mountExamCountdown(container, { defaultClass = '' } = {}) {
     fsSlogan.textContent = state.slogan || '沉着应考，全力以赴！考试加油！';
 
     const ratio = state.totalSec > 0 ? Math.max(0, Math.min(1, state.leftSec / state.totalSec)) : 0;
-    barEl.style.strokeDashoffset = String((CIRCUMFERENCE * (1 - ratio)).toFixed(3));
+    barEl.style.width = `${(ratio * 100).toFixed(2)}%`;
     fsBar.style.width = `${(ratio * 100).toFixed(2)}%`;
 
     const warn = state.running && state.leftSec > 0 && state.leftSec <= 10;
@@ -552,7 +546,7 @@ export function mountExamCountdown(container, { defaultClass = '' } = {}) {
   $('#ecd-es-start-btn').onclick = () => {
     state.subject = esSubject.value.trim();
     state.slogan = esSlogan.value.trim();
-    savePrefs({ subject: state.subject, slogan: state.slogan });
+    savePrefs({ subject: state.subject, slogan: state.slogan, startTime: esStart.value, endTime: esEnd.value });
     const sec = parseTimeRangeSec(esStart.value, esEnd.value);
     if (sec > 0) {
       setDuration(sec);
@@ -580,9 +574,11 @@ export function mountExamCountdown(container, { defaultClass = '' } = {}) {
   };
 
   const onKeyDown = (e) => {
-    const tag = (e.target?.tagName || '').toLowerCase();
-    if (tag === 'input' || tag === 'textarea' || e.target?.isContentEditable) return;
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    const editing = e.target?.closest?.('input, textarea, select, [contenteditable="true"]');
+    if (editing) return;
     if (e.code === 'Space') {
+      if (e.target?.closest?.('button, a, summary')) return;
       e.preventDefault();
       state.running ? pause() : start();
     } else if (e.key === 'r' || e.key === 'R') {
@@ -602,7 +598,9 @@ export function mountExamCountdown(container, { defaultClass = '' } = {}) {
 
   return function unmount() {
     stopTick();
+    clearTimeout(toast._t);
     window.removeEventListener('keydown', onKeyDown);
+    if (fsOverlay.classList.contains('show')) closeFullscreen();
     document.title = state.origTitle;
     toast.remove();
     fsOverlay.remove();

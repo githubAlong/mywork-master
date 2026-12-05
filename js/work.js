@@ -187,6 +187,7 @@ registerView(async function materials(main, { tab }) {
     mystery: ['盲盒', '学生端「盲盒」：点一下随机弹一个任务，这一轮不重复'],
     misconduct: ['违纪', '学生端「违纪」：学生提交的违纪情况，这里查看与编辑'],
     bulletin: ['留言板', '查看学生留言并回复，学生可在留言板查看教师回复'],
+    countdown: ['倒计时管理', '设置考试时长、科目和提醒，支持全屏投影'],
   }[t] || ['小助手', '学生端互动工具统一管理：自习、教材、点名、盲盒'];
 
   main.innerHTML = '<div id="materials-body"></div>';
@@ -207,6 +208,11 @@ registerView(async function materials(main, { tab }) {
   if (t === 'mystery') return renderStudentModule(body, 'mystery');
   if (t === 'misconduct') return renderStudentModule(body, 'misconduct');
   if (t === 'bulletin') return renderStudentModule(body, 'bulletin');
+  if (t === 'countdown') {
+    const { mountExamCountdown } = await import('./exam-countdown.js');
+    if (body.isConnected) onViewLeave(mountExamCountdown(body));
+    return;
+  }
   return renderMaterials(body);
 });
 

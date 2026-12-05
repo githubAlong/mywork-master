@@ -1,6 +1,5 @@
 /* 考试倒计时（内嵌于学生端，多班通用） */
 .ecd-root {
-  --ecd-bg: linear-gradient(160deg, #eef4ff 0%, #f5f7fb 100%);
   --ecd-card: #ffffff;
   --ecd-sunken: #f5f7fb;
   --ecd-line: rgba(15, 23, 42, .08);
@@ -13,16 +12,14 @@
   --ecd-red: #ff3b30;
   --ecd-shadow: 0 18px 44px rgba(15, 23, 42, .08);
   --ecd-cdgrad: linear-gradient(90deg, #007aff, #af52de, #007aff);
-  max-width: 480px;
-  margin: 0 auto;
-  padding: 18px 16px 24px;
-  border-radius: 26px;
-  background: var(--ecd-bg);
+  width: 100%;
+  min-width: 0;
+  container-type: inline-size;
+  padding: 0 0 16px;
   color: var(--ecd-text);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 .ecd-root[data-ecd-theme="dark"] {
-  --ecd-bg: linear-gradient(160deg, #101a2c 0%, #0f131c 100%);
   --ecd-card: #171d29;
   --ecd-sunken: #101620;
   --ecd-line: rgba(255, 255, 255, .09);
@@ -62,11 +59,6 @@
   font-weight: 700;
   line-height: 1.25;
   color: var(--ecd-text);
-}
-.ecd-sub {
-  margin: 2px 0 0;
-  font-size: 12px;
-  color: var(--ecd-muted);
 }
 .ecd-icon-btn {
   width: 38px;
@@ -146,43 +138,37 @@
   color: var(--ecd-muted);
 }
 
-.ecd-dial {
-  position: relative;
-  width: 244px;
-  height: 244px;
-  margin: 6px auto 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.ecd-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr);
+  align-items: start;
+  gap: 16px;
 }
-.ecd-dial svg {
-  width: 244px;
-  height: 244px;
-  transform: rotate(-90deg);
+.ecd-settings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 12px;
 }
-.ecd-track {
-  fill: none;
-  stroke: var(--ecd-sunken);
-  stroke-width: 13;
+.ecd-display {
+  display: grid;
+  gap: 16px;
+  padding: clamp(22px, 4vw, 60px) 0 24px;
 }
-.ecd-bar {
-  fill: none;
-  stroke-width: 13;
-  stroke-linecap: round;
-  transition: stroke-dashoffset .35s linear;
+.ecd-progress {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--ecd-sunken);
 }
-.ecd-dial-center {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 0 18px;
+.ecd-progress > div {
+  height: 100%;
+  background: var(--ecd-cdgrad);
+  border-radius: inherit;
+  transition: width .35s linear;
 }
 .ecd-time {
-  font-size: 40px;
+  font-size: clamp(28px, 5cqi, 96px);
   font-weight: 800;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-variant-numeric: tabular-nums;
@@ -206,15 +192,11 @@
   0% { background-position: 0% 50%; }
   100% { background-position: 300% 50%; }
 }
-.ecd-dial-label {
-  margin-top: 6px;
-  font-size: 13px;
-  font-weight: 600;
+.ecd-display-label {
   color: var(--ecd-muted);
-  max-width: 170px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 16px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
 }
 
 .ecd-done-banner {
@@ -234,7 +216,6 @@
   display: grid;
   grid-template-columns: 1.6fr 1fr 1fr;
   gap: 8px;
-  margin-bottom: 16px;
 }
 .ecd-btn {
   height: 44px;
@@ -265,12 +246,13 @@
 }
 
 .ecd-sec {
-  margin-top: 14px;
-  padding: 13px;
+  min-width: 0;
+  padding: 16px;
   border-radius: 16px;
-  background: var(--ecd-sunken);
+  background: var(--ecd-card);
   border: 1px solid var(--ecd-line);
 }
+.ecd-exam { grid-column: 1 / -1; }
 .ecd-sec-title {
   font-size: 12px;
   font-weight: 700;
@@ -318,6 +300,7 @@
   color: var(--ecd-muted);
   margin-bottom: 5px;
 }
+.ecd-unit { min-width: 0; }
 .ecd-stepper {
   display: flex;
   align-items: center;
@@ -338,7 +321,9 @@
 }
 .ecd-step:disabled { opacity: .4; cursor: not-allowed; }
 .ecd-num {
-  width: 38px;
+  width: 2ch;
+  min-width: 0;
+  padding: 0;
   text-align: center;
   border: none;
   background: transparent;
@@ -510,7 +495,7 @@
 .ecd-fs-center {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
   flex: 1;
 }
@@ -521,7 +506,7 @@
   margin-bottom: 10px;
 }
 .ecd-fs-time {
-  font-size: min(21vw, 250px);
+  font-size: min(18vw, 250px);
   font-weight: 800;
   line-height: 1.04;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -541,7 +526,7 @@
   animation: ecdBlink .8s infinite;
 }
 .ecd-fs-progress {
-  width: min(76vw, 760px);
+  width: 100%;
   height: 10px;
   border-radius: 999px;
   background: rgba(255, 255, 255, .12);
@@ -578,7 +563,18 @@
 }
 .ecd-fs-btn:hover { background: rgba(255, 255, 255, .18); }
 
+@container (max-width: 1120px) {
+  .ecd-settings { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 760px) {
+  .ecd-layout { grid-template-columns: minmax(0, 1fr); }
+  .ecd-time { font-size: clamp(32px, 10cqi, 72px); }
+}
 @media (max-width: 520px) {
+  .ecd-shortcut-hint { display: none; }
+  .ecd-exam-foot { flex-wrap: wrap; }
+  .ecd-fs-overlay { padding: 16px; }
+  .ecd-fs-btn { padding-inline: 10px; }
   .ecd-controls { grid-template-columns: 1fr 1fr; }
   .ecd-btn-main { grid-column: 1 / -1; }
   .ecd-fs-top { flex-direction: column; align-items: center; }

@@ -131,9 +131,8 @@ export const NAV = [
       { id: 'notes', label: '笔记', icon: 'edit' },
   { id: 'daily', label: '便签', icon: 'daily' },
   { id: 'study', label: '学习', icon: 'study' },
-  /* 小助手：6 个学生端互动工具收进一个一级分组（2026-11-25）。
-     一级 id 沿用 materials —— work.js 里已有同名视图，6 个页面的分发现成，
-     所以这里只改导航与路由，不新建页面、不动任何业务代码。
+  /* 小助手：学生端互动工具收进一个一级分组（2026-11-25）。
+     一级 id 沿用 materials —— work.js 里已有同名视图，各工作台沿用这个分发入口。
      default 是点一级标题 / 手机底部导航时进入的二级页；回收站保持一级导航。 */
   { id: 'materials', label: '小助手', icon: 'star', default: 'selfstudy', sub: [
     { id: 'selfstudy', label: '任务', icon: 'clock' },
@@ -142,6 +141,7 @@ export const NAV = [
     { id: 'mystery', label: '盲盒', icon: 'gift' },
     { id: 'misconduct', label: '违纪', icon: 'alert' },
     { id: 'bulletin', label: '留言板', icon: 'chat' },
+    { id: 'countdown', label: '倒计时管理', icon: 'clock' },
   ] },
   { id: 'recycle', label: '回收站', icon: 'trash' },
   { id: 'me', label: '我的', icon: 'me' },
