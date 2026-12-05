@@ -10,6 +10,7 @@
      标签上只剩一个通用地球图标。内联 SVG 不用新增二进制文件，也不用进 sw 清单。 -->
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23007aff'/%3E%3Cstop offset='1' stop-color='%23af52de'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Ctext x='32' y='45' font-size='34' font-weight='700' font-family='PingFang SC,Microsoft YaHei,sans-serif' text-anchor='middle' fill='%23fff'%3E%E8%AF%BE%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" media="print" onload="this.media='all'" href="css/app.css">
+<link rel="stylesheet" href="css/exam-countdown.css">
 <style>
   body { background: linear-gradient(170deg, #eef4ff 0%, #f7f9ff 42%, #f5f7fb 100%); min-height: 100vh; }
   html[data-theme=dark] body { background: linear-gradient(170deg, #101a2c, #0f131c 50%); }
@@ -210,6 +211,7 @@ const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').
    在外网独立访问时本地库为空，自动回退到云端 student-api Edge Function。 */
 import { handle as localHandle } from './js/localapi.js';
 import { getStudentMaterials, materialEndpoint, passcodeHeaders } from './js/material-sharing.mjs';
+import { mountExamCountdown } from './js/exam-countdown.js';
 import { resolveEnvironmentProfile } from './js/environment-config.mjs';
 import { replaceMemFromDisk, setActiveAccount } from './js/localdb.js';
 /* 同一个浏览器里演示时，学生端要读老师那份账号库。
@@ -318,6 +320,7 @@ function visibleTabs() {
   if (on('punish')) list.push('punish');
   if (on('misconduct')) list.push('misconduct');
   if (on('bulletin')) list.push('bulletin');
+  list.push('countdown');
   return list;
 }
 
@@ -349,6 +352,7 @@ const SD_ICON = {
   board: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13.5" rx="2"/><path d="M8 21h8M12 17.5V21M7.5 11l3-3 3 3 3.5-4"/></svg>',
   done: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m8 12 3 3 5-6"/></svg>',
   refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.4 6.2M20 5.5V11h-5.5"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6M12 2v3"/></svg>',
 };
 const TAB_DEF = {
   selfstudy: { icon: SD_ICON.task, label: '任务' },
@@ -358,7 +362,9 @@ const TAB_DEF = {
   punish: { icon: SD_ICON.gift, label: '盲盒' },
   misconduct: { icon: SD_ICON.alert, label: '违纪' },
   bulletin: { icon: SD_ICON.chat, label: '留言板' },
+  countdown: { icon: SD_ICON.clock, label: '倒计时' },
 };
+let unmountCountdown = null;
 let activeTaskId = null;
 function sdDateText() {
   const d = new Date();
@@ -470,7 +476,7 @@ function paintTools() {
 }
 function paintNav() {
   const nav = $('#s-nav');
-  const order = ['selfstudy', 'roll', 'checkin', 'material', 'bulletin', 'punish', 'misconduct'];
+  const order = ['selfstudy', 'roll', 'checkin', 'material', 'bulletin', 'countdown', 'punish', 'misconduct'];
   const shown = order.filter((id) => availTabs.includes(id) && (id !== 'checkin' || !availTabs.includes('roll')));
   nav.hidden = !shown.length;
   nav.innerHTML = shown.map((id) => {
@@ -497,6 +503,7 @@ function paint() {
     content.innerHTML = '<div class="card card-pad empty" role="status">老师还没开放内容，稍后再来看看</div>';
     return;
   }
+  if (unmountCountdown) { unmountCountdown(); unmountCountdown = null; }
   // 更换节点可以让尚未完成的教材请求识别出旧视图已离开。
   content.innerHTML = '<div id="s-body"></div>';
   if (tab === null) paintOverview();
@@ -507,6 +514,7 @@ function paint() {
   if (tab === 'punish') paintPunish();
   if (tab === 'misconduct') paintMisconduct();
   if (tab === 'bulletin') paintBulletin();
+  if (tab === 'countdown') paintCountdown();
 }
 $('#sd-home').querySelector('.sd-flat-mark').innerHTML = SD_ICON.monitor;
 $('#sd-home').onclick = () => { if (data) goTab(null); };
@@ -628,9 +636,17 @@ function paintOverview() {
       '<p class="sd-flat-meta">选择年级和班级后登记课堂记录。</p>',
       flatAction('misconduct', '违纪登记'), '<span class="sd-flat-badge">' + count + ' 条记录</span>'));
   }
+  if (availTabs.includes('countdown')) {
+    tiles.push(flatTile('countdown', '考试倒计时',
+      '<h3>全屏大屏 · 多班通用</h3><p class="sd-flat-meta">支持快捷时长、按起止时间倒计时、15分钟提醒与自定义标语。</p>',
+      flatAction('countdown', '打开倒计时', { primary: true })));
+  }
   const body = $('#s-body');
   body.innerHTML = '<div class="sd-flat-grid">' + tiles.join('') + '</div>';
   bindFlatRoutes(body);
+}
+function paintCountdown() {
+  unmountCountdown = mountExamCountdown($('#s-body'), { defaultClass: myClass() });
 }
 function paintSelfstudy() {
   const tasks = visibleTasks();
