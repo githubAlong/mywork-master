@@ -194,8 +194,16 @@ export function createStudentApiHandler({ backendUrl, serviceKey, fetchImpl = fe
         ? Math.round(savedTaskFont) : 28,
       align: 'center',
     };
+    const countdown = payload.meta?.user?.settings?.examCountdown || {};
+    const examCountdown = {
+      sound: countdown.sound !== false,
+      autoFull: countdown.autoFull === true,
+      exam15: countdown.exam15 !== false,
+      colorId: typeof countdown.colorId === 'string' && /^[a-z]{1,12}$/.test(countdown.colorId)
+        ? countdown.colorId : 'mono',
+    };
     return json({
-      link: { code: link.code, title: link.title, grades, modules, display: taskDisplay },
+      link: { code: link.code, title: link.title, grades, modules, display: taskDisplay, examCountdown },
       teacher: { nickname: u.nickname, subject: u.subject, school: u.school },
       materials: mats, categories: cats, rosters, classes, punishments: punish, roll, date,
       selfstudyTasks, misconduct, bulletin,

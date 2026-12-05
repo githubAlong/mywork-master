@@ -579,3 +579,6 @@
   .ecd-btn-main { grid-column: 1 / -1; }
   .ecd-fs-top { flex-direction: column; align-items: center; }
 }
+
+.ecd-time-format { margin: 6px 0 0; color: var(--ecd-muted); font-size: 12px; }
+.ecd-policy-footer { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; color: var(--ecd-muted); }

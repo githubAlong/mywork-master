@@ -364,7 +364,7 @@ const TAB_DEF = {
   bulletin: { icon: SD_ICON.chat, label: '留言板' },
   countdown: { icon: SD_ICON.clock, label: '倒计时' },
 };
-let unmountCountdown = null;
+let countdownView = null;
 let activeTaskId = null;
 function sdDateText() {
   const d = new Date();
@@ -503,7 +503,7 @@ function paint() {
     content.innerHTML = '<div class="card card-pad empty" role="status">老师还没开放内容，稍后再来看看</div>';
     return;
   }
-  if (unmountCountdown) { unmountCountdown(); unmountCountdown = null; }
+  if (countdownView) { countdownView.unmount(); countdownView = null; }
   // 更换节点可以让尚未完成的教材请求识别出旧视图已离开。
   content.innerHTML = '<div id="s-body"></div>';
   if (tab === null) paintOverview();
@@ -646,7 +646,7 @@ function paintOverview() {
   bindFlatRoutes(body);
 }
 function paintCountdown() {
-  unmountCountdown = mountExamCountdown($('#s-body'));
+  countdownView = mountExamCountdown($('#s-body'), { policy: data.link?.examCountdown });
 }
 function paintSelfstudy() {
   const tasks = visibleTasks();
@@ -679,6 +679,7 @@ setInterval(async () => {
     const overviewChanged = tasksChanged || ['roll', 'materials', 'bulletin', 'punishments', 'misconduct'].some(changed);
     const beforeTabs = availTabs.join(',');
     data = next;
+    countdownView?.updatePolicy(next.link?.examCountdown);
     availTabs = visibleTabs();
     const tabsChanged = beforeTabs !== availTabs.join(',');
     if ((tab !== null && !availTabs.includes(tab)) || (tab === null && tabsChanged)) paint();

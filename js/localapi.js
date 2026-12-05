@@ -4933,8 +4933,16 @@ on('GET', '/public/link/:code', ({ params, query }) => {
       ? Math.round(savedTaskFont) : 28,
     align: 'center',
   };
+  const countdown = db.meta?.user?.settings?.examCountdown || {};
+  const examCountdown = {
+    sound: countdown.sound !== false,
+    autoFull: countdown.autoFull === true,
+    exam15: countdown.exam15 !== false,
+    colorId: typeof countdown.colorId === 'string' && /^[a-z]{1,12}$/.test(countdown.colorId)
+      ? countdown.colorId : 'mono',
+  };
   return {
-    link: { code: l.code, title: l.title, grades, modules: linkModules(l), display: taskDisplay },
+    link: { code: l.code, title: l.title, grades, modules: linkModules(l), display: taskDisplay, examCountdown },
     teacher: { nickname: u.nickname, subject: u.subject, school: u.school },
     materials: mats, categories: cats, rosters, classes: publicClassOptions(grades), punishments: punish, roll, date,
     selfstudyTasks: publicSelfstudyTasks(l),

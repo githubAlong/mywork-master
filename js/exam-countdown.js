@@ -35,13 +35,19 @@ function fmtHMS(sec) {
   return `${pad2(h)}:${pad2(m)}:${pad2(r)}`;
 }
 
-function parseTimeRangeSec(startStr, endStr) {
-  const [sh, sm] = String(startStr || '09:00').split(':').map(Number);
-  const [eh, em] = String(endStr || '11:00').split(':').map(Number);
-  if (![sh, sm, eh, em].every(Number.isFinite)) return 0;
-  let diff = (eh * 60 + em) - (sh * 60 + sm);
-  if (diff <= 0) diff += 24 * 60;
-  return diff * 60;
+function time24(value) {
+  const match = /^(\d{1,2}):?(\d{2})$/.exec(String(value).trim());
+  if (!match || Number(match[1]) > 23 || Number(match[2]) > 59) return '';
+  return pad2(Number(match[1])) + ':' + match[2];
+}
+
+function parseTimeRangeSec(start, end) {
+  if (!time24(start) || !time24(end)) return 0;
+  const minutes = clock => {
+    const [h, m] = time24(clock).split(':').map(Number);
+    return h * 60 + m;
+  };
+  return ((minutes(end) - minutes(start) + 1440) % 1440 || 1440) * 60;
 }
 
 function loadPrefs() {
@@ -90,8 +96,9 @@ function speakNotice(text) {
   } catch {}
 }
 
-export function mountExamCountdown(container) {
+export function mountExamCountdown(container, { policy, savePolicy } = {}) {
   const saved = loadPrefs();
+  const canManage = typeof savePolicy === 'function';
   const defaultSlogan = saved.slogan || '沉着应考，全力以赴！考试加油！';
 
   const state = {
@@ -102,11 +109,11 @@ export function mountExamCountdown(container) {
     done: false,
     subject: saved.subject || '',
     slogan: defaultSlogan,
-    sound: saved.sound !== false,
-    autoFull: Boolean(saved.autoFull),
-    exam15: saved.exam15 !== false,
+    sound: true,
+    autoFull: false,
+    exam15: true,
     warned15: false,
-    colorId: saved.colorId || 'mono',
+    colorId: 'mono',
     theme: ['light', 'dark'].includes(saved.theme) ? saved.theme
       : document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light',
     timer: null,
@@ -200,24 +207,25 @@ export function mountExamCountdown(container) {
             </div>
             <div class="ecd-field">
               <label for="ecd-es-start">开始时间</label>
-              <input class="ecd-input" id="ecd-es-start" type="time" value="09:00">
+              <input class="ecd-input" id="ecd-es-start" type="text" inputmode="numeric" maxlength="5" placeholder="09:00" aria-describedby="ecd-time-format">
             </div>
             <div class="ecd-field">
               <label for="ecd-es-end">结束时间</label>
-              <input class="ecd-input" id="ecd-es-end" type="time" value="11:00">
+              <input class="ecd-input" id="ecd-es-end" type="text" inputmode="numeric" maxlength="5" placeholder="17:30" aria-describedby="ecd-time-format">
             </div>
             <div class="ecd-field full">
               <label for="ecd-es-slogan">全屏顶部标语（可选）</label>
               <input class="ecd-input" id="ecd-es-slogan" maxlength="32" placeholder="如：高二(5)班考试加油！">
             </div>
           </div>
+          <p id="ecd-time-format" class="ecd-time-format">24 小时制，如 17:30</p>
           <div class="ecd-exam-foot">
             <span class="ecd-dur">考试时长：<b id="ecd-es-dur">02:00:00</b></span>
             <button type="button" class="ecd-apply-btn" id="ecd-es-start-btn">✓ 确定并开始倒计时</button>
           </div>
         </div>
 
-        <div class="ecd-sec">
+        ${canManage ? `<div class="ecd-sec">
           <div class="ecd-sec-title">提醒设置</div>
           <div class="ecd-sw-list">
             <label class="ecd-sw">
@@ -241,6 +249,10 @@ export function mountExamCountdown(container) {
             ${COLOR_THEMES.map((c) => `<button type="button" class="ecd-cdot${c.id === state.colorId ? ' on' : ''}" data-c="${c.id}" title="${c.name}" aria-label="${c.name}" style="background:${c.grad}"></button>`).join('')}
           </div>
         </div>
+        <div class="ecd-policy-footer">
+          <button type="button" class="ecd-apply-btn" id="ecd-save-policy">保存学生端设置</button>
+          <span id="ecd-policy-status" role="status"></span>
+        </div>` : ''}
       </section>
       </div>
     </div>
@@ -313,7 +325,6 @@ export function mountExamCountdown(container) {
     root.style.setProperty('--ecd-cdgrad', theme.grad);
     fsOverlay.style.setProperty('--ecd-cdgrad', theme.grad);
     container.querySelectorAll('.ecd-cdot').forEach((b) => b.classList.toggle('on', b.dataset.c === theme.id));
-    savePrefs({ colorId: theme.id });
   }
 
   function syncInputsFromTotal() {
@@ -534,16 +545,25 @@ export function mountExamCountdown(container) {
   });
 
   const updateExamDur = () => {
-    esDur.textContent = fmtHMS(parseTimeRangeSec(esStart.value, esEnd.value));
+    const seconds = parseTimeRangeSec(esStart.value, esEnd.value);
+    esDur.textContent = seconds ? fmtHMS(seconds) : '—';
   };
-  esStart.oninput = updateExamDur;
-  esEnd.oninput = updateExamDur;
+  for (const field of [esStart, esEnd]) {
+    field.oninput = () => { field.setCustomValidity(''); updateExamDur(); };
+    field.onblur = () => { field.value = time24(field.value) || field.value; updateExamDur(); };
+  }
   esSlogan.oninput = () => {
     state.slogan = esSlogan.value.trim();
     savePrefs({ slogan: state.slogan });
     render();
   };
   $('#ecd-es-start-btn').onclick = () => {
+    for (const field of [esStart, esEnd]) {
+      const value = time24(field.value);
+      field.setCustomValidity(value ? '' : '请输入 24 小时制时间，如 17:30');
+      if (!field.reportValidity()) return;
+      field.value = value;
+    }
     state.subject = esSubject.value.trim();
     state.slogan = esSlogan.value.trim();
     savePrefs({ subject: state.subject, slogan: state.slogan, startTime: esStart.value, endTime: esEnd.value });
@@ -554,24 +574,40 @@ export function mountExamCountdown(container) {
     }
   };
 
-  $('#ecd-sound-sw').onchange = (e) => {
-    state.sound = e.target.checked;
-    savePrefs({ sound: state.sound });
-  };
-  $('#ecd-full-sw').onchange = (e) => {
-    state.autoFull = e.target.checked;
-    savePrefs({ autoFull: state.autoFull });
-  };
-  $('#ecd-exam15-sw').onchange = (e) => {
-    state.exam15 = e.target.checked;
-    savePrefs({ exam15: state.exam15 });
-  };
+  function updatePolicy(next) {
+    state.sound = next?.sound !== false;
+    state.autoFull = next?.autoFull === true;
+    state.exam15 = next?.exam15 !== false;
+    applyColor(next?.colorId || 'mono');
+    if (canManage) {
+      $('#ecd-sound-sw').checked = state.sound;
+      $('#ecd-full-sw').checked = state.autoFull;
+      $('#ecd-exam15-sw').checked = state.exam15;
+    }
+  }
 
-  $('#ecd-colors').onclick = (e) => {
-    const btn = e.target.closest('[data-c]');
-    if (!btn) return;
-    applyColor(btn.dataset.c);
-  };
+  if (canManage) {
+    const status = $('#ecd-policy-status');
+    const saveButton = $('#ecd-save-policy');
+    $('#ecd-sound-sw').onchange = (e) => { state.sound = e.target.checked; status.textContent = ''; };
+    $('#ecd-full-sw').onchange = (e) => { state.autoFull = e.target.checked; status.textContent = ''; };
+    $('#ecd-exam15-sw').onchange = (e) => { state.exam15 = e.target.checked; status.textContent = ''; };
+    $('#ecd-colors').onclick = (e) => {
+      const button = e.target.closest('[data-c]');
+      if (button) { applyColor(button.dataset.c); status.textContent = ''; }
+    };
+    saveButton.onclick = async () => {
+      saveButton.disabled = true;
+      status.textContent = '正在保存…';
+      const { sound, autoFull, exam15, colorId } = state;
+      try {
+        await savePolicy({ sound, autoFull, exam15, colorId });
+        status.textContent = '已保存';
+      } catch (error) {
+        status.textContent = error.message || '保存失败，请重试';
+      } finally { saveButton.disabled = false; }
+    };
+  }
 
   const onKeyDown = (e) => {
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -591,12 +627,12 @@ export function mountExamCountdown(container) {
   };
   window.addEventListener('keydown', onKeyDown);
 
-  applyColor(state.colorId);
+  updatePolicy(policy);
   syncInputsFromTotal();
   updateExamDur();
   render();
 
-  return function unmount() {
+  const unmount = () => {
     stopTick();
     clearTimeout(toast._t);
     window.removeEventListener('keydown', onKeyDown);
@@ -605,4 +641,5 @@ export function mountExamCountdown(container) {
     toast.remove();
     fsOverlay.remove();
   };
+  return { unmount, updatePolicy };
 }

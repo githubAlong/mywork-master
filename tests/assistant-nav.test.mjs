@@ -55,7 +55,7 @@ test('小助手：路由接线、页面分发与缓存版本齐全', async () =>
   assert.match(main, /ASSISTANT_TABS\.includes\(seg\)/, '首屏模块映射要用共用清单');
   assert.match(main, /ASSISTANT_ROOT/, '新地址首屏要加载 work.js');
 
-  assert.match(work, /if \(t === 'countdown'\)[\s\S]*?mountExamCountdown\(body\)/);
+  assert.match(work, /if \(t === 'countdown'\)[\s\S]*?mountExamCountdown\(body,/);
   assert.match(work, /m\.renderSelfstudyBody\(body\)/, '任务页保持原自习管理内容');
   assert.doesNotMatch(work, /studentTab: 'checkin'/, '任务页不能切成学生签到面板');
   for (const tab of ASSISTANT_TABS.filter((x) => !['selfstudy', 'countdown'].includes(x))) {

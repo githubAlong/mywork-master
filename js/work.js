@@ -209,8 +209,19 @@ registerView(async function materials(main, { tab }) {
   if (t === 'misconduct') return renderStudentModule(body, 'misconduct');
   if (t === 'bulletin') return renderStudentModule(body, 'bulletin');
   if (t === 'countdown') {
-    const { mountExamCountdown } = await import('./exam-countdown.js');
-    if (body.isConnected) onViewLeave(mountExamCountdown(body));
+    const [{ mountExamCountdown }, me] = await Promise.all([
+      import('./exam-countdown.js'), api.get('/me'),
+    ]);
+    if (body.isConnected) {
+      const view = mountExamCountdown(body, {
+        policy: (me.settings || me.user?.settings)?.examCountdown,
+        async savePolicy(examCountdown) {
+          await api.patch('/me', { settings: { examCountdown } });
+          await syncMaterialSharing();
+        },
+      });
+      onViewLeave(view.unmount);
+    }
     return;
   }
   return renderMaterials(body);
